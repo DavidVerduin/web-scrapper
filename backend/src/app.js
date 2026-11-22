@@ -6,6 +6,8 @@ const express = require('express');
 const { checkEgress } = require('./net/egress');
 const { createAuthRouter, requireAuth } = require('./auth/routes');
 const { createScrapsRouter } = require('./scraps/routes');
+const { createAlertsRouter, createTelegramRouter } = require('./alerts/routes');
+const { createRetention } = require('./retention');
 const { createRunCoordinator } = require('./engine/runner');
 
 const VERSION = require('../package.json').version;
@@ -16,13 +18,15 @@ const VERSION = require('../package.json').version;
  *
  * deps:
  *   db                         : conexión SQLite (openDatabase)
+ *   hooks                      : { onChanged(scrapId), onRunFinished(evento) }
+ *   telegram, tokenConfigured  : cliente de Telegram (o null) y si hay token
  *   auth                       : { sessions, limiter, sessionTtlMs, cookieSecure }
  *   fetchDirect, fetchProxied  : funciones fetch (con y sin proxy)
  *   scrapeFetcher              : fetch para los scraps (por defecto, con proxy)
  *   coordinator, scheduler, sleep, log, hooks : colaboradores opcionales
  *   staticDir                  : carpeta con el build de Angular (opcional)
  */
-function createApp({ db, auth, fetchDirect, fetchProxied, scrapeFetcher, coordinator, sleep, log = console, hooks, staticDir = null } = {}) {
+function createApp({ db, auth, fetchDirect, fetchProxied, scrapeFetcher, coordinator, sleep, log = console, hooks = {}, telegram = null, tokenConfigured = false, staticDir = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb' }));
@@ -45,8 +49,11 @@ function createApp({ db, auth, fetchDirect, fetchProxied, scrapeFetcher, coordin
         sleep,
         log,
         hooks,
+        retention: createRetention({ db, log }),
       }),
     );
+    app.use('/api/alerts', createAlertsRouter({ db, log }));
+    app.use('/api/telegram', createTelegramRouter({ db, telegram, tokenConfigured }));
   }
 
   app.get('/api/diagnostics/egress', async (_req, res) => {

@@ -19,21 +19,41 @@ function loadScrap(db, id) {
   return row;
 }
 
-function insertDefinition(db, scrapId, data) {
-  const insStep = db.prepare(
+function insertSteps(db, scrapId, steps) {
+  const ins = db.prepare(
     'INSERT INTO scrap_steps (scrap_id, position, action, selector, max_pages) VALUES (?, ?, ?, ?, ?)',
   );
-  data.steps.forEach((s, i) => insStep.run(scrapId, i, s.action, s.selector, s.max_pages));
+  steps.forEach((s, i) => ins.run(scrapId, i, s.action, s.selector, s.max_pages));
+}
 
-  const insField = db.prepare(
+/**
+ * Sincroniza los campos por nombre: los que siguen existiendo conservan su id
+ * (y con él, sus valores históricos y sus avisos); los nuevos se insertan y los
+ * quitados se borran.
+ */
+function syncFields(db, scrapId, fields) {
+  const existing = new Map(
+    db.prepare('SELECT id, name FROM scrap_fields WHERE scrap_id = ?').all(scrapId).map((r) => [r.name, r.id]),
+  );
+  const wanted = new Set(fields.map((f) => f.name));
+  for (const [name, id] of existing) {
+    if (!wanted.has(name)) db.prepare('DELETE FROM scrap_fields WHERE id = ?').run(id);
+  }
+  const upd = db.prepare(
+    `UPDATE scrap_fields SET selector = ?, attribute = ?, value_type = ?, is_item_key = ?, is_price_of_interest = ?
+     WHERE id = ?`,
+  );
+  const ins = db.prepare(
     `INSERT INTO scrap_fields (scrap_id, name, selector, attribute, value_type, is_item_key, is_price_of_interest)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
-  for (const f of data.fields) {
-    insField.run(
-      scrapId, f.name, f.selector, f.attribute, f.value_type,
-      f.is_item_key ? 1 : 0, f.is_price_of_interest ? 1 : 0,
-    );
+  for (const f of fields) {
+    const flags = [f.is_item_key ? 1 : 0, f.is_price_of_interest ? 1 : 0];
+    if (existing.has(f.name)) {
+      upd.run(f.selector, f.attribute, f.value_type, ...flags, existing.get(f.name));
+    } else {
+      ins.run(scrapId, f.name, f.selector, f.attribute, f.value_type, ...flags);
+    }
   }
 }
 
@@ -50,12 +70,14 @@ function createScrap(db, userId, data, nowIso) {
         data.retention_days, data.request_delay_ms, data.price_decimal_separator, data.currency,
         nowIso, nowIso,
       );
-    insertDefinition(db, info.lastInsertRowid, data);
-    return info.lastInsertRowid;
+    const id = Number(info.lastInsertRowid);
+    insertSteps(db, id, data.steps);
+    syncFields(db, id, data.fields);
+    return id;
   })();
 }
 
-/** Reemplaza la definición completa (pasos y campos incluidos). Devuelve false si no existe. */
+/** Reemplaza la definición (pasos y campos). Devuelve false si el scrap no existe. */
 function updateScrap(db, id, data, nowIso) {
   return db.transaction(() => {
     const info = db
@@ -70,8 +92,8 @@ function updateScrap(db, id, data, nowIso) {
       );
     if (info.changes === 0) return false;
     db.prepare('DELETE FROM scrap_steps WHERE scrap_id = ?').run(id);
-    db.prepare('DELETE FROM scrap_fields WHERE scrap_id = ?').run(id);
-    insertDefinition(db, id, data);
+    insertSteps(db, id, data.steps);
+    syncFields(db, id, data.fields);
     return true;
   })();
 }

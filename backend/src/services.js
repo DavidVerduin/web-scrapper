@@ -8,6 +8,9 @@ const { createLoginRateLimiter } = require('./auth/ratelimit');
 const { createFetcher } = require('./net/fetcher');
 const { createRunCoordinator } = require('./engine/runner');
 const { createScheduler } = require('./scheduler');
+const { createAlertService } = require('./alerts/service');
+const { createTelegramClient } = require('./telegram/client');
+const { createRetention, startRetentionJob } = require('./retention');
 
 /**
  * Punto de composición: construye las dependencias reales a partir de la
@@ -24,28 +27,56 @@ function buildServices(config, log = console) {
     timeoutMs: config.requestTimeoutMs,
   });
 
+  // Telegram sale también por el proxy (gluetun). Sin token, no hay cliente.
+  const telegram = config.telegram.token
+    ? createTelegramClient({
+      token: config.telegram.token,
+      fetcher: fetchProxied,
+      apiBase: config.telegram.apiBase,
+      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    })
+    : null;
+  if (!telegram) log.warn('[telegram] TELEGRAM_BOT_TOKEN no configurado: los avisos se registran pero no se envían');
+
+  const alerts = createAlertService({ db, telegram, log });
   const coordinator = createRunCoordinator();
   const scheduler = createScheduler({
     db,
     coordinator,
     fetcher: fetchProxied,
-    sleep: undefined,
     log,
     timezone: config.timezone,
+    onRunFinished: alerts.afterRun,
   });
+  const retention = createRetention({ db, log });
 
   return {
     db,
     fetchDirect,
     fetchProxied,
     scrapeFetcher: fetchProxied,
+    telegram,
+    tokenConfigured: Boolean(config.telegram.token),
     coordinator,
     scheduler,
+    retention,
+    hooks: {
+      onChanged: (scrapId) => scheduler.sync(scrapId),
+      onRunFinished: alerts.afterRun,
+    },
     auth: {
       sessions: createSessionStore({ ttlMs: config.sessionTtlMs }),
       limiter: createLoginRateLimiter(config.loginRateLimit),
       sessionTtlMs: config.sessionTtlMs,
       cookieSecure: false, // acceso sólo por red local (HTTP)
+    },
+    startBackground() {
+      scheduler.start();
+      return startRetentionJob({ retention, expr: config.retentionJobCron, log });
+    },
+    stopBackground(job) {
+      if (job) job.stop();
+      scheduler.stop();
     },
   };
 }

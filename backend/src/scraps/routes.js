@@ -20,10 +20,13 @@ const parseId = (raw) => (/^\d+$/.test(raw) ? Number(raw) : null);
  *   PUT    /:id              reemplaza la definición
  *   POST   /:id/run          ejecución manual (202; 409 si ya hay una en curso)
  *   GET    /:id/runs         historial de ejecuciones
+ *   DELETE /:id              borra el scrap y todo lo relacionado (cascada)
+ *   POST   /:id/purge        borra los datos de un scrap (requiere confirm: true)
+ *   POST   /purge-all        borra los datos de todos los scraps (requiere confirm: true)
  *
  * hooks.onChanged(scrapId) se invoca tras crear o editar (lo usa el programador).
  */
-function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () => new Date(), log = console, hooks = {} }) {
+function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () => new Date(), log = console, hooks = {}, retention }) {
   const router = express.Router();
   const nowIso = () => now().toISOString();
 
@@ -120,6 +123,48 @@ function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () =>
       )
       .all(scrap.id);
     return res.json({ runs });
+  });
+
+  router.delete('/:id', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    if (coordinator.isRunning(scrap.id)) {
+      return res.status(409).json({ error: 'no se puede borrar mientras se ejecuta' });
+    }
+    db.prepare('DELETE FROM scraps WHERE id = ?').run(scrap.id);
+    if (hooks.onChanged) hooks.onChanged(scrap.id);
+    return res.status(204).end();
+  });
+
+  const purgeBody = (req, res) => {
+    const b = req.body || {};
+    if (b.confirm !== true) {
+      res.status(400).json({ error: 'confirmación requerida: envíe {"confirm": true}' });
+      return null;
+    }
+    return { deleteRunHistory: b.deleteRuns === true };
+  };
+
+  router.post('/:id/purge', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    const opts = purgeBody(req, res);
+    if (!opts) return undefined;
+    if (opts.deleteRunHistory && coordinator.isRunning(scrap.id)) {
+      return res.status(409).json({ error: 'no se puede borrar el historial mientras se ejecuta' });
+    }
+    return res.json(retention.purgeScrap(scrap.id, opts));
+  });
+
+  router.post('/purge-all', (req, res) => {
+    const opts = purgeBody(req, res);
+    if (!opts) return undefined;
+    const anyRunning = db.prepare('SELECT id FROM scraps WHERE user_id = ?').all(req.user.id)
+      .some((r) => coordinator.isRunning(r.id));
+    if (anyRunning && opts.deleteRunHistory) {
+      return res.status(409).json({ error: 'hay ejecuciones en curso; inténtelo al terminar' });
+    }
+    return res.json(retention.purgeAll(req.user.id, opts));
   });
 
   return router;
