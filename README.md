@@ -5,7 +5,7 @@ extraer, programa ejecuciones recurrentes, visualiza precios (mínimos, máximos
 y de interés) y recibe avisos por Telegram cuando un precio cruza un umbral.
 
 Corre como contenedor del stack `media-server` y sale a Internet a través del
-proxy de gluetun (VPN).
+proxy de gluetun (VPN). Sólo accesible desde la red local.
 
 ## Documentación
 
@@ -13,6 +13,81 @@ proxy de gluetun (VPN).
 - [Modelo de datos (ER)](docs/modelo-datos.md)
 - [Plan de implementación por fases](docs/plan-implementacion.md)
 
+## Puesta en marcha
+
+1. Crear la carpeta de datos **antes** del primer arranque (si no, Docker la crea
+   como `root` y el contenedor no puede escribir la base):
+   ```bash
+   mkdir -p ~/media-server/web-scrapper-manager/data
+   ```
+2. En `~/media-server/.env` (ver `env.example`):
+   - `WEB_SCRAPPER_ADMIN_PASSWORD`: contraseña del administrador. Si se deja vacía,
+     se genera una aleatoria que aparece **una sola vez** en el log del contenedor
+     (`docker logs web-scrapper-manager`).
+   - `WEB_SCRAPPER_TELEGRAM_BOT_TOKEN`: token del bot (BotFather). Opcional.
+3. Levantar el servicio:
+   ```bash
+   cd ~/media-server
+   docker compose up -d --build web-scrapper-manager
+   ```
+   La interfaz está en `http://<servidor>:4100`.
+
+Si se pierde la contraseña generada, la forma más simple de recuperarla es fijar
+`WEB_SCRAPPER_ADMIN_PASSWORD` y borrar `data/web-scrapper-manager.db*` (esto
+borra todos los scraps y el histórico).
+
+### Alta del bot de Telegram
+
+1. En Telegram, hable con `@BotFather`, cree el bot y copie el token al `.env`.
+2. Envíe un mensaje al bot desde su cuenta y obtenga su `chat_id` (por ejemplo
+   con `https://api.telegram.org/bot<TOKEN>/getUpdates`).
+3. `PUT /api/telegram` con `{"chat_id": "...", "enabled": true}` y compruebe con
+   `POST /api/telegram/test`.
+
+## Operación
+
+- **Copia de seguridad** (en caliente, con WAL):
+  ```bash
+  sqlite3 ~/media-server/web-scrapper-manager/data/web-scrapper-manager.db ".backup '/ruta/destino/wsm-$(date +%F).db'"
+  ```
+- **Actualizar la imagen**: `docker compose up -d --build web-scrapper-manager`.
+- **Comprobar la salida por VPN**: `web-scrapper-manager/scripts/smoke.sh`
+  (health check y diagnóstico de IP vía proxy).
+- **Retención**: un job diario (`RETENTION_JOB_CRON`, 03:15 por defecto) purga
+  los items anteriores a `retention_days` de cada scrap habilitado.
+
+## Variables de entorno
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `PORT` | `4100` | Puerto HTTP del contenedor. |
+| `HTTP_PROXY` | (compose) `http://usuario:clave@gluetun:8888` | Salida a Internet por gluetun. |
+| `ADMIN_USERNAME` | `admin` | Usuario administrador (sólo al crearlo). |
+| `ADMIN_PASSWORD` | — | Contraseña inicial; si falta, se genera. |
+| `TELEGRAM_BOT_TOKEN` | — | Token del bot. Sin él, los avisos se registran sin enviarse. |
+| `DATA_DIR` | `/data` | Carpeta de la base SQLite. |
+| `RETENTION_JOB_CRON` | `15 3 * * *` | Cuándo corre la purga por antigüedad. |
+| `REQUEST_TIMEOUT_MS` | `30000` | Tiempo máximo por petición de scraping. |
+| `SCRAPER_USER_AGENT` | `web-scrapper-manager/0.1 (+uso personal)` | Identificación en las peticiones. |
+| `LOGIN_MAX_ATTEMPTS` / `LOGIN_WINDOW_MS` / `LOGIN_BLOCK_MS` | `5` / 15 min / 15 min | Límite de intentos de login por IP. |
+
+## Desarrollo
+
+```bash
+# Backend (tests con node:test; requiere Node 22)
+cd backend && npm install && npm test
+
+# Frontend (Vitest; Angular 22)
+cd frontend && npm install && npx ng test --watch=false && npx ng build
+```
+
+El backend sirve el build de Angular desde `frontend/dist/wsm-frontend/browser`
+(o desde `STATIC_DIR`). En desarrollo, `ng serve` necesita un proxy hacia el
+puerto 4100 para la API; no está configurado todavía.
+
 ## Estado
 
-Fase de planificación. Ver el plan para el orden de implementación.
+Fases 0 a 7 y 9 (parcial) implementadas. Pendiente: pruebas e2e con Playwright
+(layout y flujos de interfaz), el script `scripts/e2e-flow.sh`, y la fase 8
+(navegador headless), que es opcional. Detalle en el
+[plan](docs/plan-implementacion.md).

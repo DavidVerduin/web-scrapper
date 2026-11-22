@@ -255,16 +255,24 @@ el tráfico saliente pasando por gluetun.
 
 | Fase | Entregable principal | Estado |
 |------|----------------------|--------|
-| 0 | Esqueleto y despliegue con VPN | Pendiente |
-| 1 | BD SQLite y autenticación | Pendiente |
-| 2 | CRUD y motor estático | Pendiente |
-| 3 | Programación recurrente | Pendiente |
-| 4 | Frontend base responsive | Pendiente |
-| 5 | Visualización y resumen | Pendiente |
-| 6 | Avisos Telegram | Pendiente |
-| 7 | Borrado y retención | Pendiente |
-| 8 | Navegador (opcional) | Pendiente |
-| 9 | Integración y documentación | Pendiente |
+| 0 | Esqueleto y despliegue con VPN | Hecho (H0.1–H0.3 verificados en el contenedor) |
+| 1 | BD SQLite y autenticación | Hecho (tests de migraciones, auth y rate limit) |
+| 2 | CRUD y motor estático | Hecho (tests con fixtures locales) |
+| 3 | Programación recurrente | Hecho (driver de cron inyectado; ver nota) |
+| 4 | Frontend base responsive | Hecho en código; e2e Playwright **no implementado** |
+| 5 | Visualización y resumen | Hecho en código; e2e Playwright **no implementado** |
+| 6 | Avisos Telegram | Hecho (bot simulado; sin prueba con bot real) |
+| 7 | Borrado y retención | Hecho; e2e Playwright de confirmación **no implementado** |
+| 8 | Navegador (opcional) | No implementado (opcional, fuera de alcance inicial) |
+| 9 | Integración y documentación | Parcial: documentación y compose hechos; `scripts/e2e-flow.sh` **no implementado** |
+
+Nota sobre la fase 3: los tests usan un driver de cron falso en lugar de un reloj
+falso sobre `node-cron`, por lo que verifican que la tarea se registra y que el
+disparo ejecuta el scrap, no el instante exacto de `node-cron`.
+
+Desviaciones respecto al plan: ver la sección *Decisiones de implementación* de
+[`modelo-datos.md`](modelo-datos.md). El `HTTP_PROXY` de compose lleva
+credenciales porque gluetun exige autenticación en el proxy.
 
 Modelo de datos: ver [`modelo-datos.md`](modelo-datos.md).
 Supuestos y preguntas abiertas: ver [`preguntas-y-supuestos.md`](preguntas-y-supuestos.md).

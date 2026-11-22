@@ -107,6 +107,7 @@ erDiagram
         REAL threshold
         INTEGER enabled
         INTEGER cooldown_hours
+        INTEGER armed
         DATETIME last_triggered_at
     }
 
@@ -130,10 +131,10 @@ erDiagram
 | `scraps` | Definición de un scrap: URL, programación y estado. | `enabled = 0` para el cron. `retention_days` controla la purga. `request_delay_ms` respeta la carga sobre el sitio. |
 | `scrap_steps` | Pasos de navegación, en orden. | `action`: `follow` \| `paginate` (fase 8 añade `click`). `max_pages` limita la paginación. |
 | `scrap_fields` | Qué extraer y dónde. | `attribute` por defecto `textContent`. `value_type`: `text` \| `price` \| `number`. `is_item_key` identifica el producto entre ejecuciones. `is_price_of_interest` marca el precio que muestra el resumen. |
-| `scrap_runs` | Historial de ejecuciones. | `status`: `running` \| `ok` \| `error`. `trigger`: `cron` \| `manual`. |
+| `scrap_runs` | Historial de ejecuciones. | `status`: `running` \| `ok` \| `error` \| `skipped` (un disparo cron omitido porque la ejecución anterior sigue en curso). `trigger`: `cron` \| `manual`. |
 | `scraped_items` | Un producto encontrado en una ejecución. | `item_key` agrupa el histórico de un mismo producto. |
 | `item_values` | Valor de cada campo para un item. | Guarda `raw_text` (lo que leyó el DOM) y `numeric_value` (normalizado, para mínimos y máximos). |
-| `price_alerts` | Regla de aviso sobre un campo. | `direction`: `below` \| `above`. `cooldown_hours` evita repetir el aviso. |
+| `price_alerts` | Regla de aviso sobre un campo. | `direction`: `below` \| `above`. `cooldown_hours` evita repetir el aviso. `armed` (añadido): 1 si puede avisar, 0 tras avisar de un cruce hasta que el valor sale del rango. |
 | `alert_events` | Registro de cada aviso disparado. | `notified` y `notify_error` permiten reintentar o diagnosticar el envío a Telegram. |
 
 ## Reglas de integridad
@@ -142,3 +143,10 @@ erDiagram
 - Los mínimos, máximos y precio de interés se calculan sobre `item_values.numeric_value` filtrado por `scrap_fields.value_type = 'price'`.
 - La purga por antigüedad borra `scraped_items` (y sus `item_values`) con `captured_at` anterior a `now − retention_days`. Las ejecuciones se conservan con sus métricas, salvo que el usuario elija borrar también el historial de ejecuciones.
 - Índices recomendados: `scraped_items(scrap_id, captured_at)`, `scraped_items(scrap_id, item_key)`, `item_values(field_id, numeric_value)`, `scrap_runs(scrap_id, started_at)`.
+
+## Decisiones de implementación
+
+- `scrap_runs.status = 'skipped'` y la columna `price_alerts.armed` no estaban en el modelo inicial; se añadieron en las migraciones `002` y `003`.
+- Al editar un scrap, los campos se sincronizan por **nombre**: los que siguen existiendo conservan su `id`, así los avisos y valores históricos no se pierden. Quitar un campo sí borra sus valores y avisos (cascada).
+- Retención: se borran los items con `captured_at < now − retention_days`. Un dato exactamente en el límite se conserva.
+- Avisos: `below` avisa si `valor <= umbral`, `above` si `valor >= umbral`. El valor observado es el mínimo (below) o máximo (above) del campo en la ejecución.
