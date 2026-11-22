@@ -2,6 +2,14 @@
 # Multi-etapa: la etapa "deps" compila better-sqlite3; la final sólo copia
 # lo necesario y corre como usuario no root.
 
+# Build de la interfaz Angular (se sirve desde el propio backend).
+FROM node:22-bookworm-slim AS web
+WORKDIR /web
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npx ng build --configuration production
+
 FROM node:22-bookworm-slim AS deps
 WORKDIR /app
 RUN apt-get update \
@@ -20,7 +28,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY backend/package.json ./
 COPY backend/src ./src
 COPY backend/migrations ./migrations
-COPY frontend/public ./frontend
+COPY --from=web /web/dist/wsm-frontend/browser ./frontend
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

@@ -12,7 +12,7 @@ function loadConfig(env = process.env) {
     port,
     host: env.HOST || '0.0.0.0',
     dataDir: path.resolve(env.DATA_DIR || path.join(__dirname, '..', 'data')),
-    staticDir: path.resolve(env.STATIC_DIR || path.join(__dirname, '..', '..', 'frontend', 'dist', 'frontend', 'browser')),
+    staticDir: path.resolve(env.STATIC_DIR || path.join(__dirname, '..', '..', 'frontend', 'dist', 'wsm-frontend', 'browser')),
     // Proxy HTTP de gluetun: toda la salida a Internet pasa por aquí.
     httpProxy: env.HTTP_PROXY || env.http_proxy || null,
     logLevel: env.LOG_LEVEL || 'info',
