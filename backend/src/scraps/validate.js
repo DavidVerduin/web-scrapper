@@ -1,5 +1,7 @@
 'use strict';
 
+const { validateCron } = require('../scheduler/cron');
+
 const STEP_ACTIONS = ['follow', 'paginate'];
 const VALUE_TYPES = ['text', 'price', 'number'];
 const MAX_STEPS = 20;
@@ -49,9 +51,14 @@ function validateScrap(body) {
     ? null
     : str(body.cron_expression);
   if (typeof cron !== 'string' && cron !== null) fail('cron_expression', 'debe ser texto o nulo');
+  if (typeof cron === 'string') {
+    const c = validateCron(cron);
+    if (!c.ok) fail('cron_expression', c.error);
+  }
 
   const enabled = body.enabled === undefined ? false : body.enabled;
   if (typeof enabled !== 'boolean') fail('enabled', 'debe ser verdadero o falso');
+  else if (enabled && !cron) fail('cron_expression', 'obligatoria para habilitar el scrap');
 
   const retention = intIn(body.retention_days, 1, 3650, 90);
   if (retention.error) fail('retention_days', retention.error);

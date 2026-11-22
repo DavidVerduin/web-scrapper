@@ -104,7 +104,7 @@ function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () =>
       coordinator.release(scrap.id);
       throw err;
     }
-    executeRun({ db, scrapId: scrap.id, trigger: 'manual', runId, fetcher: scrapeFetcher, sleep, now, log })
+    executeRun({ db, scrapId: scrap.id, trigger: 'manual', runId, fetcher: scrapeFetcher, sleep, now, log, onFinished: hooks.onRunFinished || null })
       .catch((err) => log.error(`[engine] fallo inesperado en ejecución ${runId}: ${err.message}`))
       .finally(() => coordinator.release(scrap.id));
     return res.status(202).json({ runId, status: 'running' });

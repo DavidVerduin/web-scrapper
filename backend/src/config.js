@@ -26,6 +26,7 @@ function loadConfig(env = process.env) {
       token: env.TELEGRAM_BOT_TOKEN || null,
       apiBase: env.TELEGRAM_API_BASE || 'https://api.telegram.org',
     },
+    timezone: env.TZ || undefined,
     retentionJobCron: env.RETENTION_JOB_CRON || '15 3 * * *',
     sessionTtlMs: Number(env.SESSION_TTL_MS || 12 * 60 * 60 * 1000),
     loginRateLimit: {

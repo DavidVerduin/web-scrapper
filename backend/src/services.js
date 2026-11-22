@@ -6,6 +6,8 @@ const { ensureAdmin } = require('./auth/bootstrap');
 const { createSessionStore } = require('./auth/sessions');
 const { createLoginRateLimiter } = require('./auth/ratelimit');
 const { createFetcher } = require('./net/fetcher');
+const { createRunCoordinator } = require('./engine/runner');
+const { createScheduler } = require('./scheduler');
 
 /**
  * Punto de composición: construye las dependencias reales a partir de la
@@ -22,10 +24,23 @@ function buildServices(config, log = console) {
     timeoutMs: config.requestTimeoutMs,
   });
 
+  const coordinator = createRunCoordinator();
+  const scheduler = createScheduler({
+    db,
+    coordinator,
+    fetcher: fetchProxied,
+    sleep: undefined,
+    log,
+    timezone: config.timezone,
+  });
+
   return {
     db,
     fetchDirect,
     fetchProxied,
+    scrapeFetcher: fetchProxied,
+    coordinator,
+    scheduler,
     auth: {
       sessions: createSessionStore({ ttlMs: config.sessionTtlMs }),
       limiter: createLoginRateLimiter(config.loginRateLimit),
