@@ -4,25 +4,35 @@ const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const { checkEgress } = require('./net/egress');
+const { createAuthRouter, requireAuth } = require('./auth/routes');
 
 const VERSION = require('../package.json').version;
 
 /**
- * Construye la aplicación Express. Recibe sus dependencias para poder
- * probarla sin arrancar el servidor real.
+ * Construye la aplicación Express. Todas sus dependencias llegan por
+ * parámetro para poder probarla con una base en memoria y dobles de red.
  *
  * deps:
- *   fetchDirect, fetchProxied : funciones fetch (con y sin proxy)
- *   staticDir                 : carpeta con el build de Angular (opcional)
+ *   db                         : conexión SQLite (openDatabase)
+ *   auth                       : { sessions, limiter, sessionTtlMs, cookieSecure }
+ *   fetchDirect, fetchProxied  : funciones fetch (con y sin proxy)
+ *   staticDir                  : carpeta con el build de Angular (opcional)
  */
-function createApp({ fetchDirect, fetchProxied, staticDir = null } = {}) {
+function createApp({ db, auth, fetchDirect, fetchProxied, staticDir = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb' }));
 
+  // Públicas: estado del servicio y autenticación.
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok', version: VERSION });
   });
+
+  if (db && auth) {
+    app.use('/api/auth', createAuthRouter({ db, ...auth }));
+    // Todo lo demás de /api exige sesión.
+    app.use('/api', requireAuth({ db, sessions: auth.sessions }));
+  }
 
   app.get('/api/diagnostics/egress', async (_req, res) => {
     if (!fetchDirect || !fetchProxied) {
@@ -32,7 +42,7 @@ function createApp({ fetchDirect, fetchProxied, staticDir = null } = {}) {
     res.status(result.error ? 502 : 200).json(result);
   });
 
-  // Build de Angular servido desde el propio backend (fase 4).
+  // Build de Angular servido desde el propio backend.
   if (staticDir && fs.existsSync(staticDir)) {
     app.use(express.static(staticDir, { index: 'index.html' }));
     app.get(/^\/(?!api\/).*/, (_req, res) => {
@@ -49,7 +59,7 @@ function createApp({ fetchDirect, fetchProxied, staticDir = null } = {}) {
       return res.status(400).json({ error: 'JSON inválido' });
     }
     console.error('[http] error no controlado:', err);
-    res.status(500).json({ error: 'error interno' });
+    return res.status(500).json({ error: 'error interno' });
   });
 
   return app;
