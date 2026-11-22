@@ -19,6 +19,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY backend/package.json ./
 COPY backend/src ./src
+COPY backend/migrations ./migrations
 COPY frontend/public ./frontend
 RUN mkdir -p /data && chown node:node /data
 USER node
