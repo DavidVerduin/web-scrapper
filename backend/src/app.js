@@ -5,6 +5,8 @@ const path = require('node:path');
 const express = require('express');
 const { checkEgress } = require('./net/egress');
 const { createAuthRouter, requireAuth } = require('./auth/routes');
+const { createScrapsRouter } = require('./scraps/routes');
+const { createRunCoordinator } = require('./engine/runner');
 
 const VERSION = require('../package.json').version;
 
@@ -16,9 +18,11 @@ const VERSION = require('../package.json').version;
  *   db                         : conexión SQLite (openDatabase)
  *   auth                       : { sessions, limiter, sessionTtlMs, cookieSecure }
  *   fetchDirect, fetchProxied  : funciones fetch (con y sin proxy)
+ *   scrapeFetcher              : fetch para los scraps (por defecto, con proxy)
+ *   coordinator, scheduler, sleep, log, hooks : colaboradores opcionales
  *   staticDir                  : carpeta con el build de Angular (opcional)
  */
-function createApp({ db, auth, fetchDirect, fetchProxied, staticDir = null } = {}) {
+function createApp({ db, auth, fetchDirect, fetchProxied, scrapeFetcher, coordinator, sleep, log = console, hooks, staticDir = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '256kb' }));
@@ -32,6 +36,17 @@ function createApp({ db, auth, fetchDirect, fetchProxied, staticDir = null } = {
     app.use('/api/auth', createAuthRouter({ db, ...auth }));
     // Todo lo demás de /api exige sesión.
     app.use('/api', requireAuth({ db, sessions: auth.sessions }));
+    app.use(
+      '/api/scraps',
+      createScrapsRouter({
+        db,
+        scrapeFetcher: scrapeFetcher || fetchProxied,
+        coordinator: coordinator || createRunCoordinator(),
+        sleep,
+        log,
+        hooks,
+      }),
+    );
   }
 
   app.get('/api/diagnostics/egress', async (_req, res) => {

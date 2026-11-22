@@ -1,0 +1,128 @@
+'use strict';
+
+const express = require('express');
+const { validateScrap } = require('./validate');
+const { loadScrap, createScrap, updateScrap, listScraps } = require('./repo');
+const { crawlScrap, ScrapeError } = require('../engine/crawl');
+const { executeRun, insertRun } = require('../engine/runner');
+
+const PROBE_MAX_PAGES = 20;
+const PROBE_SAMPLE = 20;
+
+const parseId = (raw) => (/^\d+$/.test(raw) ? Number(raw) : null);
+
+/**
+ * API de scraps. Montada bajo /api/scraps, detrás de requireAuth.
+ *   GET    /                 lista
+ *   POST   /                 crea
+ *   POST   /test             prueba una definición sin guardarla
+ *   GET    /:id              detalle con pasos y campos
+ *   PUT    /:id              reemplaza la definición
+ *   POST   /:id/run          ejecución manual (202; 409 si ya hay una en curso)
+ *   GET    /:id/runs         historial de ejecuciones
+ *
+ * hooks.onChanged(scrapId) se invoca tras crear o editar (lo usa el programador).
+ */
+function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () => new Date(), log = console, hooks = {} }) {
+  const router = express.Router();
+  const nowIso = () => now().toISOString();
+
+  const invalid = (res, errors) => res.status(400).json({ error: 'datos no válidos', errors });
+
+  function ownScrap(req, res) {
+    const id = parseId(req.params.id);
+    const scrap = id === null ? null : loadScrap(db, id);
+    if (!scrap || scrap.user_id !== req.user.id) {
+      res.status(404).json({ error: 'scrap no encontrado' });
+      return null;
+    }
+    return scrap;
+  }
+
+  router.get('/', (req, res) => {
+    res.json({ scraps: listScraps(db, req.user.id) });
+  });
+
+  router.post('/', (req, res) => {
+    const v = validateScrap(req.body);
+    if (!v.ok) return invalid(res, v.errors);
+    const id = createScrap(db, req.user.id, v.data, nowIso());
+    if (hooks.onChanged) hooks.onChanged(Number(id));
+    return res.status(201).json({ scrap: loadScrap(db, id) });
+  });
+
+  // Prueba: ejecuta la definición tal cual, sin guardar nada.
+  router.post('/test', async (req, res) => {
+    const v = validateScrap({ name: 'prueba', ...(req.body || {}) });
+    if (!v.ok) return invalid(res, v.errors);
+    try {
+      const out = await crawlScrap(v.data, {
+        fetcher: scrapeFetcher,
+        sleep,
+        now,
+        maxPagesTotal: PROBE_MAX_PAGES,
+      });
+      const sample = out.items.slice(0, PROBE_SAMPLE).map((item) => ({
+        itemKey: item.itemKey,
+        sourceUrl: item.sourceUrl,
+        values: Object.fromEntries(
+          v.data.fields.map((f, i) => [f.name, item.values[i]]),
+        ),
+      }));
+      return res.json({ itemsCount: out.items.length, pagesFetched: out.pagesFetched, sample });
+    } catch (err) {
+      const message = err instanceof ScrapeError ? err.message : `error al leer la web: ${err.message}`;
+      return res.status(422).json({ error: message });
+    }
+  });
+
+  router.get('/:id', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (scrap) res.json({ scrap });
+  });
+
+  router.put('/:id', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    const v = validateScrap(req.body);
+    if (!v.ok) return invalid(res, v.errors);
+    updateScrap(db, scrap.id, v.data, nowIso());
+    if (hooks.onChanged) hooks.onChanged(scrap.id);
+    return res.json({ scrap: loadScrap(db, scrap.id) });
+  });
+
+  router.post('/:id/run', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    if (!coordinator.acquire(scrap.id)) {
+      return res.status(409).json({ error: 'ya hay una ejecución en curso para este scrap' });
+    }
+    let runId;
+    try {
+      runId = insertRun(db, scrap.id, 'manual', 'running', nowIso());
+    } catch (err) {
+      coordinator.release(scrap.id);
+      throw err;
+    }
+    executeRun({ db, scrapId: scrap.id, trigger: 'manual', runId, fetcher: scrapeFetcher, sleep, now, log })
+      .catch((err) => log.error(`[engine] fallo inesperado en ejecución ${runId}: ${err.message}`))
+      .finally(() => coordinator.release(scrap.id));
+    return res.status(202).json({ runId, status: 'running' });
+  });
+
+  router.get('/:id/runs', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    const runs = db
+      .prepare(
+        `SELECT id, status, trigger, started_at, finished_at, items_count, error_message
+           FROM scrap_runs WHERE scrap_id = ? ORDER BY id DESC LIMIT 100`,
+      )
+      .all(scrap.id);
+    return res.json({ runs });
+  });
+
+  return router;
+}
+
+module.exports = { createScrapsRouter };

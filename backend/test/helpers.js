@@ -9,7 +9,7 @@ const { createLoginRateLimiter } = require('../src/auth/ratelimit');
 const silentLog = { info() {}, warn() {}, error() {} };
 
 /** App real sobre base en memoria, con admin "admin"/"secreto-test". */
-async function startTestApp({ rateLimit } = {}) {
+async function startTestApp({ rateLimit, deps = {} } = {}) {
   const db = openDatabase(':memory:');
   ensureAdmin(db, { username: 'admin', password: 'secreto-test' }, silentLog);
   const auth = {
@@ -20,7 +20,7 @@ async function startTestApp({ rateLimit } = {}) {
     sessionTtlMs: 60_000,
     cookieSecure: false,
   };
-  const app = createApp({ db, auth });
+  const app = createApp({ db, auth, ...deps });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
