@@ -5,6 +5,7 @@ const { validateScrap } = require('./validate');
 const { loadScrap, createScrap, updateScrap, listScraps } = require('./repo');
 const { crawlScrap, ScrapeError } = require('../engine/crawl');
 const { executeRun, insertRun } = require('../engine/runner');
+const { buildSummary, buildSeries, buildRawRows } = require('./data');
 
 const PROBE_MAX_PAGES = 20;
 const PROBE_SAMPLE = 20;
@@ -20,6 +21,9 @@ const parseId = (raw) => (/^\d+$/.test(raw) ? Number(raw) : null);
  *   PUT    /:id              reemplaza la definición
  *   POST   /:id/run          ejecución manual (202; 409 si ya hay una en curso)
  *   GET    /:id/runs         historial de ejecuciones
+ *   GET    /:id/summary      mínimo, máximo, último y precio de interés
+ *   GET    /:id/series       evolución del precio por ejecución (gráfico)
+ *   GET    /:id/rows         tabla en bruto de todas las ejecuciones
  *   DELETE /:id              borra el scrap y todo lo relacionado (cascada)
  *   POST   /:id/purge        borra los datos de un scrap (requiere confirm: true)
  *   POST   /purge-all        borra los datos de todos los scraps (requiere confirm: true)
@@ -165,6 +169,28 @@ function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () =>
       return res.status(409).json({ error: 'hay ejecuciones en curso; inténtelo al terminar' });
     }
     return res.json(retention.purgeAll(req.user.id, opts));
+  });
+
+  router.get('/:id/summary', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    return res.json({ summary: buildSummary(db, scrap) });
+  });
+
+  router.get('/:id/series', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    return res.json({ series: buildSeries(db, scrap) });
+  });
+
+  router.get('/:id/rows', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    const limit = Math.min(Number(req.query.limit) || 500, 2000);
+    return res.json({
+      fields: scrap.fields.map((f) => ({ id: f.id, name: f.name, value_type: f.value_type })),
+      rows: buildRawRows(db, scrap, limit),
+    });
   });
 
   return router;
