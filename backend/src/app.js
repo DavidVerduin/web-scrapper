@@ -1,0 +1,58 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const express = require('express');
+const { checkEgress } = require('./net/egress');
+
+const VERSION = require('../package.json').version;
+
+/**
+ * Construye la aplicación Express. Recibe sus dependencias para poder
+ * probarla sin arrancar el servidor real.
+ *
+ * deps:
+ *   fetchDirect, fetchProxied : funciones fetch (con y sin proxy)
+ *   staticDir                 : carpeta con el build de Angular (opcional)
+ */
+function createApp({ fetchDirect, fetchProxied, staticDir = null } = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '256kb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', version: VERSION });
+  });
+
+  app.get('/api/diagnostics/egress', async (_req, res) => {
+    if (!fetchDirect || !fetchProxied) {
+      return res.status(503).json({ error: 'egress no configurado' });
+    }
+    const result = await checkEgress({ directFetch: fetchDirect, proxiedFetch: fetchProxied });
+    res.status(result.error ? 502 : 200).json(result);
+  });
+
+  // Build de Angular servido desde el propio backend (fase 4).
+  if (staticDir && fs.existsSync(staticDir)) {
+    app.use(express.static(staticDir, { index: 'index.html' }));
+    app.get(/^\/(?!api\/).*/, (_req, res) => {
+      res.sendFile(path.join(staticDir, 'index.html'));
+    });
+  }
+
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'no encontrado' }));
+
+  // Errores no controlados: nunca tumban el proceso.
+  // eslint-disable-next-line no-unused-vars
+  app.use((err, _req, res, _next) => {
+    if (err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: 'JSON inválido' });
+    }
+    console.error('[http] error no controlado:', err);
+    res.status(500).json({ error: 'error interno' });
+  });
+
+  return app;
+}
+
+module.exports = { createApp, VERSION };
