@@ -1,0 +1,51 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable, inject } from '@angular/core';
+import { Observable } from 'rxjs';
+import { RawRow, RunRow, Scrap, ScrapDef, ScrapListItem, SeriesPoint, Summary, TestResult, User } from './models';
+
+/** Cliente de la API. Las rutas son relativas: el backend sirve la app y la API en el mismo origen. */
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private readonly http = inject(HttpClient);
+
+  login(username: string, password: string): Observable<{ user: User }> {
+    return this.http.post<{ user: User }>('/api/auth/login', { username, password });
+  }
+  logout(): Observable<void> {
+    return this.http.post<void>('/api/auth/logout', {});
+  }
+  me(): Observable<{ user: User }> {
+    return this.http.get<{ user: User }>('/api/auth/me');
+  }
+
+  listScraps(): Observable<{ scraps: ScrapListItem[] }> {
+    return this.http.get<{ scraps: ScrapListItem[] }>('/api/scraps');
+  }
+  getScrap(id: number): Observable<{ scrap: Scrap }> {
+    return this.http.get<{ scrap: Scrap }>(`/api/scraps/${id}`);
+  }
+  createScrap(body: ScrapDef): Observable<{ scrap: Scrap }> {
+    return this.http.post<{ scrap: Scrap }>('/api/scraps', body);
+  }
+  updateScrap(id: number, body: ScrapDef): Observable<{ scrap: Scrap }> {
+    return this.http.put<{ scrap: Scrap }>(`/api/scraps/${id}`, body);
+  }
+  testScrap(body: ScrapDef): Observable<TestResult> {
+    return this.http.post<TestResult>('/api/scraps/test', body);
+  }
+  runScrap(id: number): Observable<{ runId: number; status: string }> {
+    return this.http.post<{ runId: number; status: string }>(`/api/scraps/${id}/run`, {});
+  }
+  listRuns(id: number): Observable<{ runs: RunRow[] }> {
+    return this.http.get<{ runs: RunRow[] }>(`/api/scraps/${id}/runs`);
+  }
+  summary(id: number): Observable<{ summary: Summary }> {
+    return this.http.get<{ summary: Summary }>(`/api/scraps/${id}/summary`);
+  }
+  series(id: number): Observable<{ series: SeriesPoint[] }> {
+    return this.http.get<{ series: SeriesPoint[] }>(`/api/scraps/${id}/series`);
+  }
+  rows(id: number): Observable<{ fields: { id: number; name: string; value_type: string }[]; rows: RawRow[] }> {
+    return this.http.get<{ fields: { id: number; name: string; value_type: string }[]; rows: RawRow[] }>(`/api/scraps/${id}/rows`);
+  }
+}

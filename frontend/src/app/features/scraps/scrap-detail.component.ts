@@ -1,0 +1,188 @@
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { ApiService } from '../../core/api.service';
+import { formatDate, formatPrice } from '../../core/format';
+import { RawRow, RunRow, Scrap, SeriesPoint, Summary } from '../../core/models';
+import { PriceChartComponent } from './price-chart.component';
+
+/** Detalle: resumen, gráfico, ejecución manual, historial y tabla en bruto. */
+@Component({
+  selector: 'app-scrap-detail',
+  imports: [RouterLink, PriceChartComponent],
+  template: `
+    @if (scrap(); as s) {
+      <header class="page-head">
+        <div>
+          <h1>{{ s.name }}</h1>
+          <p class="muted small url">{{ s.start_url }}</p>
+        </div>
+        <div class="actions">
+          <a class="button ghost" [routerLink]="['/scraps', s.id, 'edit']">Editar</a>
+          <button type="button" (click)="runNow()" [disabled]="running()">{{ running() ? 'Ejecutando…' : 'Ejecutar ahora' }}</button>
+        </div>
+      </header>
+
+      @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+      @if (summary(); as m) {
+        <section class="tiles" aria-label="Resumen de precios">
+          <article class="card tile">
+            <span class="muted small">Último (última ejecución)</span>
+            <strong class="big">{{ fmt(m.last, m) }}</strong>
+          </article>
+          <article class="card tile">
+            <span class="muted small">Mínimo histórico</span>
+            <strong class="big">{{ fmt(m.min, m) }}</strong>
+          </article>
+          <article class="card tile">
+            <span class="muted small">Máximo histórico</span>
+            <strong class="big">{{ fmt(m.max, m) }}</strong>
+          </article>
+          <article class="card tile">
+            <span class="muted small">Ejecuciones correctas</span>
+            <strong class="big">{{ m.runsCount }}</strong>
+            <span class="muted small">{{ formatDate(m.lastRunAt) }}</span>
+          </article>
+        </section>
+      }
+
+      <section class="card">
+        <h2>Evolución del precio{{ summary()?.field ? ' · ' + summary()!.field!.name : '' }}</h2>
+        <app-price-chart [points]="series()" [separator]="s.price_decimal_separator" [currency]="s.currency" />
+      </section>
+
+      <section class="card">
+        <h2>Ejecuciones</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Inicio</th><th>Origen</th><th>Estado</th><th>Items</th><th>Detalle</th></tr></thead>
+            <tbody>
+              @for (r of runs(); track r.id) {
+                <tr>
+                  <td>{{ formatDate(r.started_at) }}</td>
+                  <td>{{ r.trigger }}</td>
+                  <td><span class="pill" [class.bad]="r.status === 'error'">{{ r.status }}</span></td>
+                  <td>{{ r.items_count }}</td>
+                  <td class="small">{{ r.error_message ?? '' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="muted">Aún no hay ejecuciones.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Datos en bruto</h2>
+        <p class="muted small">Todas las ejecuciones, con el texto leído y el valor normalizado.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th><th>Clave</th><th>Página</th>
+                @for (f of fieldNames(); track f) { <th>{{ f }}</th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.id) {
+                <tr>
+                  <td>{{ formatDate(row.capturedAt) }}</td>
+                  <td>{{ row.itemKey ?? '—' }}</td>
+                  <td class="small url">{{ row.sourceUrl }}</td>
+                  @for (f of fieldNames(); track f) { <td>{{ row.values[f]?.raw ?? '—' }}</td> }
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="fieldNames().length + 3" class="muted">Sin datos todavía.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    } @else {
+      <p class="muted">Cargando…</p>
+    }
+  `,
+})
+export class ScrapDetailComponent implements OnInit, OnDestroy {
+  private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+
+  readonly scrap = signal<Scrap | null>(null);
+  readonly summary = signal<Summary | null>(null);
+  readonly series = signal<SeriesPoint[]>([]);
+  readonly runs = signal<RunRow[]>([]);
+  readonly rows = signal<RawRow[]>([]);
+  readonly fieldNames = signal<string[]>([]);
+  readonly running = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly formatDate = formatDate;
+
+  private id = 0;
+  private poll: ReturnType<typeof setInterval> | null = null;
+
+  fmt(value: number | null, m: Summary): string {
+    return formatPrice(value, m.separator, m.currency);
+  }
+
+  async ngOnInit(): Promise<void> {
+    this.id = Number(this.route.snapshot.paramMap.get('id'));
+    try {
+      this.scrap.set((await firstValueFrom(this.api.getScrap(this.id))).scrap);
+      await this.reload();
+    } catch {
+      this.error.set('No se encontró el scrap.');
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.stopPolling();
+  }
+
+  async reload(): Promise<void> {
+    const [s, se, r, rows] = await Promise.all([
+      firstValueFrom(this.api.summary(this.id)),
+      firstValueFrom(this.api.series(this.id)),
+      firstValueFrom(this.api.listRuns(this.id)),
+      firstValueFrom(this.api.rows(this.id)),
+    ]);
+    this.summary.set(s.summary);
+    this.series.set(se.series);
+    this.runs.set(r.runs);
+    this.rows.set(rows.rows);
+    this.fieldNames.set(rows.fields.map((f) => f.name));
+  }
+
+  async runNow(): Promise<void> {
+    this.error.set(null);
+    this.running.set(true);
+    try {
+      await firstValueFrom(this.api.runScrap(this.id));
+      this.startPolling();
+    } catch (err) {
+      const status = (err as { status?: number }).status;
+      this.error.set(status === 409 ? 'Ya hay una ejecución en curso.' : 'No se pudo iniciar la ejecución.');
+      this.running.set(false);
+    }
+  }
+
+  private startPolling(): void {
+    this.stopPolling();
+    let ticks = 0;
+    this.poll = setInterval(async () => {
+      ticks += 1;
+      await this.reload();
+      const active = this.runs().some((r) => r.status === 'running');
+      if (!active || ticks > 120) {
+        this.stopPolling();
+        this.running.set(false);
+      }
+    }, 2000);
+  }
+
+  private stopPolling(): void {
+    if (this.poll) clearInterval(this.poll);
+    this.poll = null;
+  }
+}

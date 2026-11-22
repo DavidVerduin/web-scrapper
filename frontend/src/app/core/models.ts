@@ -1,0 +1,104 @@
+export interface User {
+  id: number;
+  username: string;
+}
+
+export type FieldValueType = 'text' | 'price' | 'number';
+export type StepAction = 'follow' | 'paginate';
+
+export interface StepDef {
+  action: StepAction;
+  selector: string;
+  max_pages: number;
+}
+
+export interface FieldDef {
+  id?: number;
+  name: string;
+  selector: string;
+  attribute: string;
+  value_type: FieldValueType;
+  is_item_key: boolean;
+  is_price_of_interest: boolean;
+}
+
+export interface ScrapDef {
+  name: string;
+  start_url: string;
+  cron_expression: string | null;
+  enabled: boolean;
+  retention_days: number;
+  request_delay_ms: number;
+  price_decimal_separator: ',' | '.';
+  currency: string | null;
+  steps: StepDef[];
+  fields: FieldDef[];
+}
+
+export interface Scrap extends ScrapDef {
+  id: number;
+  user_id: number;
+}
+
+export interface ScrapListItem {
+  id: number;
+  name: string;
+  start_url: string;
+  cron_expression: string | null;
+  enabled: boolean;
+  last_status: string | null;
+  last_started_at: string | null;
+}
+
+export interface ApiErrorBody {
+  error: string;
+  errors?: { field: string; message: string }[];
+}
+
+export interface Summary {
+  field: { id: number; name: string } | null;
+  currency: string | null;
+  separator: ',' | '.';
+  runsCount: number;
+  observations: number;
+  last: number | null;
+  min: number | null;
+  max: number | null;
+  lastRunAt: string | null;
+}
+
+export interface SeriesPoint {
+  runId: number;
+  startedAt: string;
+  value: number;
+  points: number;
+}
+
+export interface RawRow {
+  id: number;
+  runId: number;
+  itemKey: string | null;
+  sourceUrl: string;
+  capturedAt: string;
+  values: Record<string, { raw: string | null; numeric: number | null }>;
+}
+
+export interface RunRow {
+  id: number;
+  status: 'running' | 'ok' | 'error' | 'skipped';
+  trigger: 'cron' | 'manual';
+  started_at: string;
+  finished_at: string | null;
+  items_count: number;
+  error_message: string | null;
+}
+
+export interface TestResult {
+  itemsCount: number;
+  pagesFetched: number;
+  sample: {
+    itemKey: string | null;
+    sourceUrl: string;
+    values: Record<string, { raw: string | null; numeric: number | null }>;
+  }[];
+}
