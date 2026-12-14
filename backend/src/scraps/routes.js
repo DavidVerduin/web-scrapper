@@ -46,8 +46,14 @@ function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () =>
     return scrap;
   }
 
+  // Lista con el resumen de precio de cada scrap (para la vista móvil de tarjetas).
   router.get('/', (req, res) => {
-    res.json({ scraps: listScraps(db, req.user.id) });
+    const scraps = listScraps(db, req.user.id).map((item) => {
+      const full = loadScrap(db, item.id);
+      const sum = buildSummary(db, full);
+      return { ...item, price: { min: sum.min, last: sum.last, currency: sum.currency, separator: sum.separator } };
+    });
+    res.json({ scraps });
   });
 
   router.post('/', (req, res) => {
