@@ -82,8 +82,8 @@ cd frontend && npm install && npx ng test --watch=false && npx ng build
 ```
 
 El backend sirve el build de Angular desde `frontend/dist/wsm-frontend/browser`
-(o desde `STATIC_DIR`). En desarrollo, `ng serve` necesita un proxy hacia el
-puerto 4100 para la API; no está configurado todavía.
+(o desde `STATIC_DIR`). En desarrollo, `ng serve` reenvía `/api` al puerto 4100
+mediante `frontend/proxy.conf.json`, así que el backend debe estar en marcha.
 
 ## Estado
 
