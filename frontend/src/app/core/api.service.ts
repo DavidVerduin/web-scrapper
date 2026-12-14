@@ -48,4 +48,14 @@ export class ApiService {
   rows(id: number): Observable<{ fields: { id: number; name: string; value_type: string }[]; rows: RawRow[] }> {
     return this.http.get<{ fields: { id: number; name: string; value_type: string }[]; rows: RawRow[] }>(`/api/scraps/${id}/rows`);
   }
+
+  deleteScrap(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/scraps/${id}`);
+  }
+  purgeScrap(id: number, deleteRuns: boolean): Observable<{ deletedItems: number; deletedRuns: number }> {
+    return this.http.post<{ deletedItems: number; deletedRuns: number }>(`/api/scraps/${id}/purge`, { confirm: true, deleteRuns });
+  }
+  purgeAll(deleteRuns: boolean): Observable<{ deletedItems: number; deletedRuns: number }> {
+    return this.http.post<{ deletedItems: number; deletedRuns: number }>('/api/scraps/purge-all', { confirm: true, deleteRuns });
+  }
 }

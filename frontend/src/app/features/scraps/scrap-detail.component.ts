@@ -1,15 +1,16 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { formatDate, formatPrice } from '../../core/format';
 import { RawRow, RunRow, Scrap, SeriesPoint, Summary } from '../../core/models';
 import { PriceChartComponent } from './price-chart.component';
+import { ConfirmPanelComponent } from './confirm-panel.component';
 
 /** Detalle: resumen, gráfico, ejecución manual, historial y tabla en bruto. */
 @Component({
   selector: 'app-scrap-detail',
-  imports: [RouterLink, PriceChartComponent],
+  imports: [RouterLink, PriceChartComponent, ConfirmPanelComponent],
   template: `
     @if (scrap(); as s) {
       <header class="page-head">
@@ -20,10 +21,31 @@ import { PriceChartComponent } from './price-chart.component';
         <div class="actions">
           <a class="button ghost" [routerLink]="['/scraps', s.id, 'edit']">Editar</a>
           <button type="button" (click)="runNow()" [disabled]="running()">{{ running() ? 'Ejecutando…' : 'Ejecutar ahora' }}</button>
+          <button type="button" class="ghost" data-testid="ask-purge" (click)="askPurge()">Purgar datos</button>
+          <button type="button" class="ghost danger" data-testid="ask-delete" (click)="askDelete()">Borrar scrap</button>
         </div>
       </header>
 
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+      @if (pending() === 'delete') {
+        <app-confirm-panel
+          title="¿Borrar este scrap?"
+          detail="Se borran su definición, sus ejecuciones, todos sus datos y sus avisos. No se puede deshacer."
+          confirmLabel="Sí, borrar scrap"
+          (confirmed)="confirmPending()"
+          (cancelled)="cancelPending()" />
+      }
+
+      @if (pending() === 'purge') {
+        <app-confirm-panel
+          title="¿Purgar los datos de este scrap?"
+          detail="Se borran todos sus items y valores. El scrap y sus avisos se conservan."
+          confirmLabel="Sí, purgar datos"
+          (confirmed)="confirmPending()"
+          (cancelled)="cancelPending()" />
+        <label class="check small"><input type="checkbox" data-testid="purge-runs" [checked]="purgeRuns()" (change)="purgeRuns.set(!purgeRuns())" /> Borrar también el historial de ejecuciones</label>
+      }
 
       @if (summary(); as m) {
         <section class="tiles" aria-label="Resumen de precios">
@@ -108,6 +130,7 @@ import { PriceChartComponent } from './price-chart.component';
 export class ScrapDetailComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
 
   readonly scrap = signal<Scrap | null>(null);
   readonly summary = signal<Summary | null>(null);
@@ -116,6 +139,8 @@ export class ScrapDetailComponent implements OnInit, OnDestroy {
   readonly rows = signal<RawRow[]>([]);
   readonly fieldNames = signal<string[]>([]);
   readonly running = signal(false);
+  readonly pending = signal<'delete' | 'purge' | null>(null);
+  readonly purgeRuns = signal(false);
   readonly error = signal<string | null>(null);
   readonly formatDate = formatDate;
 
@@ -152,6 +177,38 @@ export class ScrapDetailComponent implements OnInit, OnDestroy {
     this.runs.set(r.runs);
     this.rows.set(rows.rows);
     this.fieldNames.set(rows.fields.map((f) => f.name));
+  }
+
+  askDelete(): void {
+    this.pending.set('delete');
+  }
+
+  askPurge(): void {
+    this.purgeRuns.set(false);
+    this.pending.set('purge');
+  }
+
+  cancelPending(): void {
+    this.pending.set(null);
+  }
+
+  /** Sólo se llama al pulsar "confirmar" en el panel. */
+  async confirmPending(): Promise<void> {
+    const action = this.pending();
+    this.pending.set(null);
+    this.error.set(null);
+    try {
+      if (action === 'delete') {
+        await firstValueFrom(this.api.deleteScrap(this.id));
+        this.stopPolling();
+        await this.router.navigateByUrl('/scraps');
+      } else if (action === 'purge') {
+        await firstValueFrom(this.api.purgeScrap(this.id, this.purgeRuns()));
+        await this.reload();
+      }
+    } catch {
+      this.error.set(action === 'delete' ? 'No se pudo borrar el scrap.' : 'No se pudieron purgar los datos.');
+    }
   }
 
   async runNow(): Promise<void> {
