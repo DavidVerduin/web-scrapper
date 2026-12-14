@@ -129,7 +129,17 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
     throw new ScrapeError('ningún selector devolvió resultados; revise los selectores de los campos');
   }
 
-  return { items, pagesFetched: requests, pageUrls: pages };
+  // Avisos de calidad: sin clave de item, el mismo producto no se reconoce entre ejecuciones.
+  const warnings = [];
+  const hasKeyField = scrap.fields.some((f) => f.is_item_key);
+  if (!hasKeyField) {
+    warnings.push('sin campo clave: el histórico de cada producto puede no identificarse bien entre ejecuciones');
+  } else {
+    const withoutKey = items.filter((i) => i.itemKey === null).length;
+    if (withoutKey > 0) warnings.push(`${withoutKey} item(s) sin valor en el campo clave`);
+  }
+
+  return { items, pagesFetched: requests, pageUrls: pages, warnings };
 }
 
 module.exports = { crawlScrap, absolutize, ScrapeError, MAX_PAGES_TOTAL };

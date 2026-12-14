@@ -65,10 +65,11 @@ async function executeRun({ db, scrapId, trigger, runId: givenRunId = null, fetc
     if (!scrap) throw new Error('el scrap ya no existe');
     const crawled = await crawlScrap(scrap, { fetcher, sleep, now });
     saveItems(db, runId, scrap, crawled.items);
+    for (const w of crawled.warnings) log.warn(`[engine] scrap ${scrapId}: ${w}`);
     db.prepare(
       "UPDATE scrap_runs SET status = 'ok', finished_at = ?, items_count = ? WHERE id = ?",
     ).run(now().toISOString(), crawled.items.length, runId);
-    result = { runId, status: 'ok', itemsCount: crawled.items.length, errorMessage: null };
+    result = { runId, status: 'ok', itemsCount: crawled.items.length, errorMessage: null, warnings: crawled.warnings };
   } catch (err) {
     const message = err && err.message ? err.message : String(err);
     db.prepare(
