@@ -1,6 +1,7 @@
 'use strict';
 
 const path = require('node:path');
+const { createLogger } = require('./log');
 const { openDatabase } = require('./db');
 const { ensureAdmin } = require('./auth/bootstrap');
 const { createSessionStore } = require('./auth/sessions');
@@ -17,7 +18,7 @@ const { createRetention, startRetentionJob } = require('./retention');
  * Punto de composición: construye las dependencias reales a partir de la
  * configuración. Los tests construyen las suyas con dobles.
  */
-function buildServices(config, log = console) {
+function buildServices(config, log = createLogger({ level: config.logLevel })) {
   const db = openDatabase(path.join(config.dataDir, 'web-scrapper-manager.db'));
   ensureAdmin(db, config.admin, log);
 

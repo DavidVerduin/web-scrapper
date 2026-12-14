@@ -3,11 +3,13 @@
 const { loadConfig } = require('./config');
 const { createApp } = require('./app');
 const { buildServices } = require('./services');
+const { createLogger } = require('./log');
 
 function main() {
   const config = loadConfig();
-  const services = buildServices(config);
-  const app = createApp({ ...services, staticDir: config.staticDir });
+  const log = createLogger({ level: config.logLevel });
+  const services = buildServices(config, log);
+  const app = createApp({ ...services, log, staticDir: config.staticDir });
   const job = services.startBackground();
 
   const server = app.listen(config.port, config.host, () => {
