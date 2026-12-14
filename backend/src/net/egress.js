@@ -29,4 +29,20 @@ async function checkEgress({ directFetch, proxiedFetch, echoUrl = ECHO_URL }) {
   return result;
 }
 
-module.exports = { checkEgress, ECHO_URL };
+/**
+ * Comprobación de salida al arrancar: registra la IP directa y la del proxy.
+ * Nunca lanza ni bloquea el arranque. Devuelve el resultado para los tests.
+ */
+async function logEgressAtStartup({ directFetch, proxiedFetch, log = console, echoUrl = ECHO_URL }) {
+  const result = await checkEgress({ directFetch, proxiedFetch, echoUrl });
+  if (result.error) {
+    log.warn(`[egress] no se pudo comprobar la salida: ${result.error}`);
+  } else if (result.viaVpn) {
+    log.info(`[egress] salida por VPN correcta: IP proxy ${result.proxied} · IP directa ${result.direct}`);
+  } else {
+    log.warn(`[egress] AVISO: la IP por proxy (${result.proxied}) es igual a la directa; el tráfico no sale por la VPN`);
+  }
+  return result;
+}
+
+module.exports = { checkEgress, logEgressAtStartup, ECHO_URL };
