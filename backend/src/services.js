@@ -6,6 +6,7 @@ const { ensureAdmin } = require('./auth/bootstrap');
 const { createSessionStore } = require('./auth/sessions');
 const { createLoginRateLimiter } = require('./auth/ratelimit');
 const { createFetcher } = require('./net/fetcher');
+const { createGuardedFetcher } = require('./net/guard');
 const { createRunCoordinator } = require('./engine/runner');
 const { createScheduler } = require('./scheduler');
 const { createAlertService } = require('./alerts/service');
@@ -38,12 +39,15 @@ function buildServices(config, log = console) {
     : null;
   if (!telegram) log.warn('[telegram] TELEGRAM_BOT_TOKEN no configurado: los avisos se registran pero no se envían');
 
+  // Los scraps sólo pueden leer destinos públicos (protección SSRF, ver net/guard.js).
+  const scrapeFetcher = createGuardedFetcher(fetchProxied);
+
   const alerts = createAlertService({ db, telegram, log });
   const coordinator = createRunCoordinator();
   const scheduler = createScheduler({
     db,
     coordinator,
-    fetcher: fetchProxied,
+    fetcher: scrapeFetcher,
     log,
     timezone: config.timezone,
     onRunFinished: alerts.afterRun,
@@ -54,7 +58,7 @@ function buildServices(config, log = console) {
     db,
     fetchDirect,
     fetchProxied,
-    scrapeFetcher: fetchProxied,
+    scrapeFetcher,
     telegram,
     tokenConfigured: Boolean(config.telegram.token),
     coordinator,
