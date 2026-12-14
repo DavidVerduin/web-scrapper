@@ -70,7 +70,7 @@ function buildServices(config, log = createLogger({ level: config.logLevel })) {
       onRunFinished: alerts.afterRun,
     },
     auth: {
-      sessions: createSessionStore({ ttlMs: config.sessionTtlMs }),
+      sessions: createSessionStore({ ttlMs: config.sessionTtlMs, db }),
       limiter: createLoginRateLimiter(config.loginRateLimit),
       sessionTtlMs: config.sessionTtlMs,
       cookieSecure: false, // acceso sólo por red local (HTTP)

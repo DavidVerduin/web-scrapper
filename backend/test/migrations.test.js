@@ -10,7 +10,7 @@ test('aplicar las migraciones dos veces no falla y no las repite', () => {
   const second = migrate(db);
   assert.deepEqual(second, [], 'la segunda pasada no debe aplicar nada');
   const rows = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all();
-  assert.deepEqual(rows.map((r) => r.version), ['001_init', '002_scraps', '003_alerts']);
+  assert.deepEqual(rows.map((r) => r.version), ['001_init', '002_scraps', '003_alerts', '004_sessions']);
   db.close();
 });
 
@@ -22,7 +22,7 @@ test('el esquema tras migrar coincide con el esperado', () => {
     .map((r) => r.name);
   assert.deepEqual(tables, [
     'alert_events', 'item_values', 'price_alerts', 'schema_migrations', 'scrap_fields',
-    'scrap_runs', 'scrap_steps', 'scraped_items', 'scraps', 'telegram_settings', 'users',
+    'scrap_runs', 'scrap_steps', 'scraped_items', 'scraps', 'sessions', 'telegram_settings', 'users',
   ]);
 
   const cols = (t) => db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name);
