@@ -41,7 +41,11 @@ function buildServices(config, log = createLogger({ level: config.logLevel })) {
   if (!telegram) log.warn('[telegram] TELEGRAM_BOT_TOKEN no configurado: los avisos se registran pero no se envían');
 
   // Los scraps sólo pueden leer destinos públicos (protección SSRF, ver net/guard.js).
-  const scrapeFetcher = createGuardedFetcher(fetchProxied);
+  let scrapeFetcher = createGuardedFetcher(fetchProxied);
+  if (config.scraperAllowPrivate) {
+    log.warn('[seguridad] SCRAPER_ALLOW_PRIVATE_TARGETS=1: los scraps pueden leer redes privadas (sólo pruebas)');
+    scrapeFetcher = fetchProxied;
+  }
 
   const alerts = createAlertService({ db, telegram, log });
   const coordinator = createRunCoordinator();

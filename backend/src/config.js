@@ -27,6 +27,8 @@ function loadConfig(env = process.env) {
       apiBase: env.TELEGRAM_API_BASE || 'https://api.telegram.org',
     },
     timezone: env.TZ || undefined,
+    // Sólo para pruebas e2e locales: permite scraps contra 127.0.0.1 o la LAN.
+    scraperAllowPrivate: env.SCRAPER_ALLOW_PRIVATE_TARGETS === '1',
     retentionJobCron: env.RETENTION_JOB_CRON || '15 3 * * *',
     sessionTtlMs: Number(env.SESSION_TTL_MS || 12 * 60 * 60 * 1000),
     loginRateLimit: {
