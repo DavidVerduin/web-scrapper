@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { RawRow, RunRow, Scrap, ScrapDef, ScrapListItem, SeriesPoint, Summary, TestResult, User } from './models';
+import { AlertInput, AlertRule, RawRow, RunRow, Scrap, ScrapDef, ScrapListItem, SeriesPoint, Summary, TelegramSettings, TestResult, User } from './models';
 
 /** Cliente de la API. Las rutas son relativas: el backend sirve la app y la API en el mismo origen. */
 @Injectable({ providedIn: 'root' })
@@ -57,5 +57,24 @@ export class ApiService {
   }
   purgeAll(deleteRuns: boolean): Observable<{ deletedItems: number; deletedRuns: number }> {
     return this.http.post<{ deletedItems: number; deletedRuns: number }>('/api/scraps/purge-all', { confirm: true, deleteRuns });
+  }
+
+  listAlerts(scrapId: number): Observable<{ alerts: AlertRule[] }> {
+    return this.http.get<{ alerts: AlertRule[] }>(`/api/alerts?scrap_id=${scrapId}`);
+  }
+  createAlert(body: AlertInput & { scrap_id: number }): Observable<{ alert: AlertRule }> {
+    return this.http.post<{ alert: AlertRule }>('/api/alerts', body);
+  }
+  deleteAlert(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/alerts/${id}`);
+  }
+  telegramSettings(): Observable<TelegramSettings> {
+    return this.http.get<TelegramSettings>('/api/telegram');
+  }
+  saveTelegramSettings(body: { chat_id: string; enabled: boolean }): Observable<TelegramSettings> {
+    return this.http.put<TelegramSettings>('/api/telegram', body);
+  }
+  testTelegram(): Observable<{ ok: boolean }> {
+    return this.http.post<{ ok: boolean }>('/api/telegram/test', {});
   }
 }

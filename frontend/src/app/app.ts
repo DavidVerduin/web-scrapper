@@ -14,6 +14,7 @@ import { AuthStore } from './core/auth.store';
           <nav>
             <a routerLink="/scraps" routerLinkActive="active">Scraps</a>
             <a routerLink="/scraps/new" routerLinkActive="active">Nuevo scrap</a>
+            <a routerLink="/ajustes/telegram" routerLinkActive="active">Telegram</a>
           </nav>
           <button type="button" class="ghost logout" (click)="logout()">Salir</button>
         </aside>

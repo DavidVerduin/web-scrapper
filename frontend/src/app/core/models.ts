@@ -103,3 +103,25 @@ export interface TestResult {
     values: Record<string, { raw: string | null; numeric: number | null }>;
   }[];
 }
+
+export type AlertDirection = 'below' | 'above';
+
+export interface AlertInput {
+  direction: AlertDirection;
+  threshold: number;
+  cooldown_hours: number;
+  enabled: boolean;
+}
+
+export interface AlertRule extends AlertInput {
+  id: number;
+  scrap_id: number;
+  field_id: number;
+  last_triggered_at: string | null;
+}
+
+export interface TelegramSettings {
+  chat_id: string | null;
+  enabled: boolean;
+  token_configured: boolean;
+}

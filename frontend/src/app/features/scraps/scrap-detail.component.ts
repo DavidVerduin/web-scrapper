@@ -6,11 +6,12 @@ import { formatDate, formatPrice } from '../../core/format';
 import { RawRow, RunRow, Scrap, SeriesPoint, Summary } from '../../core/models';
 import { PriceChartComponent } from './price-chart.component';
 import { ConfirmPanelComponent } from './confirm-panel.component';
+import { AlertsPanelComponent } from '../alerts/alerts-panel.component';
 
 /** Detalle: resumen, gráfico, ejecución manual, historial y tabla en bruto. */
 @Component({
   selector: 'app-scrap-detail',
-  imports: [RouterLink, PriceChartComponent, ConfirmPanelComponent],
+  imports: [RouterLink, PriceChartComponent, ConfirmPanelComponent, AlertsPanelComponent],
   template: `
     @if (scrap(); as s) {
       <header class="page-head">
@@ -73,6 +74,8 @@ import { ConfirmPanelComponent } from './confirm-panel.component';
         <h2>Evolución del precio{{ summary()?.field ? ' · ' + summary()!.field!.name : '' }}</h2>
         <app-price-chart [points]="series()" [separator]="s.price_decimal_separator" [currency]="s.currency" />
       </section>
+
+      <app-alerts-panel [scrapId]="s.id" [separator]="s.price_decimal_separator" [currency]="s.currency" />
 
       <section class="card">
         <h2>Ejecuciones</h2>
