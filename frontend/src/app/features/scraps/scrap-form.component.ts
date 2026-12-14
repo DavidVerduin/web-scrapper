@@ -30,6 +30,14 @@ import { ScrapsStore } from '../../core/scraps.store';
         <label>Moneda<input formControlName="currency" maxlength="10" placeholder="EUR" /></label>
       </section>
 
+      @if (!editId()) {
+        <section class="card notice" aria-label="Aviso legal">
+          <h2>Antes de guardar</h2>
+          <p class="small">Usted es responsable del uso que haga de las webs: revise su <code>robots.txt</code> y sus términos de uso. La aplicación no evita captchas ni protecciones.</p>
+          <label class="check"><input type="checkbox" formControlName="acceptTerms" /> He revisado robots.txt y los términos de uso de esta web</label>
+        </section>
+      }
+
       <section class="card">
         <div class="section-head">
           <h2>Pasos de navegación</h2>
@@ -132,6 +140,7 @@ export class ScrapFormComponent implements OnInit {
     request_delay_ms: [1000, [Validators.required, Validators.min(0), Validators.max(60000)]],
     price_decimal_separator: [',' as ',' | '.'],
     currency: ['EUR'],
+    acceptTerms: [false],
     steps: this.fb.array<FormGroup>([]),
     fields: this.fb.array<FormGroup>([]),
   });
@@ -223,6 +232,10 @@ export class ScrapFormComponent implements OnInit {
     this.errors.set([]);
     if (this.form.invalid) {
       this.errors.set([{ field: 'formulario', message: 'Revise los campos marcados.' }]);
+      return;
+    }
+    if (this.editId() === null && !this.form.controls.acceptTerms.value) {
+      this.errors.set([{ field: 'acceptTerms', message: 'Confirme que ha revisado robots.txt y los términos de uso.' }]);
       return;
     }
     this.busy.set(true);
