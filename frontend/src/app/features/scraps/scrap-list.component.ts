@@ -3,11 +3,12 @@ import { RouterLink } from '@angular/router';
 import { ScrapsStore } from '../../core/scraps.store';
 import { ApiService } from '../../core/api.service';
 import { formatDate } from '../../core/format';
+import { PriceSummaryComponent } from './price-summary.component';
 
 /** Lista de scraps en tarjetas (sirve igual en móvil y en escritorio). */
 @Component({
   selector: 'app-scrap-list',
-  imports: [RouterLink],
+  imports: [RouterLink, PriceSummaryComponent],
   template: `
     <header class="page-head">
       <h1>Scraps</h1>
@@ -32,6 +33,7 @@ import { formatDate } from '../../core/format';
           <li class="card">
             <a [routerLink]="['/scraps', s.id]" class="card-title">{{ s.name }}</a>
             <p class="muted small url">{{ s.start_url }}</p>
+            <app-price-summary [min]="s.price.min" [last]="s.price.last" [separator]="s.price.separator" [currency]="s.price.currency" />
             <dl class="meta">
               <dt>Estado</dt>
               <dd>

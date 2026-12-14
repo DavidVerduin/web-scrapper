@@ -48,6 +48,7 @@ export interface ScrapListItem {
   enabled: boolean;
   last_status: string | null;
   last_started_at: string | null;
+  price: { min: number | null; last: number | null; currency: string | null; separator: ',' | '.' };
 }
 
 export interface ApiErrorBody {
