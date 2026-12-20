@@ -56,6 +56,39 @@ borra todos los scraps y el histórico).
 - **Retención**: un job diario (`RETENTION_JOB_CRON`, 03:15 por defecto) purga
   los items anteriores a `retention_days` de cada scrap habilitado.
 
+## Programación de scraps
+
+En el formulario del scrap, el campo **Programación** ofrece:
+
+- **Sin programación (sólo manual):** el scrap sólo se ejecuta con «Ejecutar ahora».
+- **Frecuencias habituales:** cada 5, 15 o 30 minutos; cada hora; cada 2 o 6 horas.
+- **Una vez al día a una hora fija:** elija la hora (de 00:00 a 23:00).
+- **Personalizada:** introduzca una expresión cron de cinco campos
+  (`minuto hora día mes día-de-la-semana`), por ejemplo `0,30 8-20 * * *`.
+
+Debajo del campo se muestra la frecuencia resultante, con su expresión cron, y
+la próxima ejecución. Las expresiones se validan antes de guardar: entre dos
+ejecuciones debe haber **al menos 5 minutos**; una expresión que dispare más
+a menudo se rechaza con el motivo. Al guardar, se envía la expresión cron que
+muestra el formulario, y el scheduler la usa sin cambios.
+
+## Errores de scraping
+
+Cuando una ejecución falla, queda registrada con estado `error` y su motivo en
+el historial del scrap; el último fallo aparece destacado en el detalle. Los
+datos de una ejecución fallida no se guardan como precios ni entran en el
+histórico ni en el resumen. Motivos habituales:
+
+| Mensaje | Qué significa | Qué puede hacer |
+|---|---|---|
+| `acceso denegado por el sitio (HTTP 403) …` | El sitio rechaza la lectura automatizada. La aplicación no reintenta ni intenta sortear sus controles de acceso. | Usar una fuente o API autorizada, o contactar con el titular del sitio. |
+| `HTTP 404 al leer …`, `HTTP 500 al leer …` | La página no existe o el servidor respondió con error. | Revisar la URL inicial y los pasos de navegación; reintentar más tarde. |
+| `fetch failed`, mensajes de tiempo agotado | Error de red o de conexión, también por la salida VPN. | Comprobar la conexión con `scripts/smoke.sh` y reintentar. |
+| `ningún selector devolvió resultados …` | Ninguna página leída coincide con los selectores de los campos. | Revisar los selectores con «Probar sin guardar». |
+
+El mensaje de HTTP 403 sólo incluye origen y ruta de la página, nunca cookies,
+cabeceras ni parámetros de la URL.
+
 ## Variables de entorno
 
 | Variable | Por defecto | Uso |

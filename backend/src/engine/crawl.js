@@ -27,6 +27,16 @@ function absolutize(href, base) {
   return u.toString();
 }
 
+/** Origen y ruta de una URL, sin query ni fragmento. */
+function safePath(url) {
+  try {
+    const u = new URL(url);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return '(URL no válida)';
+  }
+}
+
 function cleanText(s) {
   return String(s ?? '').replace(/\s+/g, ' ').trim();
 }
@@ -71,6 +81,14 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
     if (requests > 0 && scrap.request_delay_ms > 0) await sleep(scrap.request_delay_ms);
     requests += 1;
     const res = await fetcher(url);
+    if (res.status === 403) {
+      // Denegación explícita del sitio: no se reintenta ni se intenta eludir.
+      // Sólo se muestra origen y ruta (sin query ni cabeceras) para no filtrar datos.
+      res.body?.cancel().catch(() => {});
+      throw new ScrapeError(
+        `acceso denegado por el sitio (HTTP 403) al leer ${safePath(url)}: el sitio no permite esta lectura automatizada`,
+      );
+    }
     if (!res.ok) throw new ScrapeError(`HTTP ${res.status} al leer ${url}`);
     const $ = cheerio.load(await res.text());
     documents.set(url, $);

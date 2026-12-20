@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
@@ -28,6 +28,21 @@ import { AlertsPanelComponent } from '../alerts/alerts-panel.component';
       </header>
 
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+
+      @if (latestError(); as failed) {
+        <section class="card notice" data-testid="last-run-error" role="alert">
+          <h2>Última ejecución fallida</h2>
+          <p class="error">{{ failed.error_message ?? 'Error desconocido' }}</p>
+          @if (isSiteDenied(failed.error_message)) {
+            <p class="small muted">
+              El sitio ha denegado el acceso a esta lectura automatizada. La aplicación no reintenta ni
+              intenta sortear sus controles. Puede usar una fuente o API autorizada, o contactar con el
+              titular del sitio.
+            </p>
+          }
+          <p class="small muted">Los datos de esta ejecución no se incluyen en el precio ni en el histórico.</p>
+        </section>
+      }
 
       @if (pending() === 'delete') {
         <app-confirm-panel
@@ -139,6 +154,11 @@ export class ScrapDetailComponent implements OnInit, OnDestroy {
   readonly summary = signal<Summary | null>(null);
   readonly series = signal<SeriesPoint[]>([]);
   readonly runs = signal<RunRow[]>([]);
+  /** La ejecución más reciente, sólo si ha fallado. */
+  readonly latestError = computed<RunRow | null>(() => {
+    const last = this.runs()[0];
+    return last?.status === 'error' ? last : null;
+  });
   readonly rows = signal<RawRow[]>([]);
   readonly fieldNames = signal<string[]>([]);
   readonly running = signal(false);
@@ -152,6 +172,11 @@ export class ScrapDetailComponent implements OnInit, OnDestroy {
 
   fmt(value: number | null, m: Summary): string {
     return formatPrice(value, m.separator, m.currency);
+  }
+
+  /** Denegación del sitio (HTTP 403), distinta de errores de red, timeout o selectores. */
+  isSiteDenied(message: string | null): boolean {
+    return message !== null && message.includes('acceso denegado por el sitio (HTTP 403)');
   }
 
   async ngOnInit(): Promise<void> {

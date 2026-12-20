@@ -19,6 +19,7 @@ const hang = () => new Promise(() => {}); // respuesta que nunca llega
 before(async () => {
   site = await startSite({
     '/500': (req, res) => { res.writeHead(500); res.end('boom'); },
+    '/403': (req, res) => { res.writeHead(403); res.end('denegado'); },
     '/colgado': (req, res) => { hang(); },
     '/vacio': '<html><body><p>sin productos</p></body></html>',
     '/ok': '<html><body><span class="sku">A</span><span class="price">1,00 €</span></body></html>',
@@ -58,6 +59,17 @@ test('HTTP 500 deja la ejecución en error con mensaje y no tumba el proceso', a
   assert.equal(row.status, 'error');
   assert.match(row.error_message, /HTTP 500/);
   assert.ok(row.finished_at);
+});
+
+test('HTTP 403 deja la ejecución en error con la denegación del sitio, sin items', async () => {
+  const r = await runFor(`${site.base}/403`, fetcher);
+  assert.equal(r.status, 'error');
+  assert.equal(r.itemsCount, 0);
+  assert.match(r.errorMessage, /acceso denegado por el sitio \(HTTP 403\)/);
+  const row = db.prepare('SELECT status, items_count, error_message FROM scrap_runs WHERE id = ?').get(r.runId);
+  assert.equal(row.status, 'error');
+  assert.equal(row.items_count, 0);
+  assert.match(row.error_message, /HTTP 403/);
 });
 
 test('timeout deja la ejecución en error con mensaje', async () => {

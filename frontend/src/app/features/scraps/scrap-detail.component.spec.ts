@@ -15,6 +15,7 @@ describe('ScrapDetailComponent: borrado y purga con confirmación', () => {
     series: vi.fn(() => of({ series: [] })),
     listRuns: vi.fn(() => of({ runs: [] })),
     rows: vi.fn(() => of({ fields: [], rows: [] })),
+    listAlerts: vi.fn(() => of({ alerts: [] })),
     deleteScrap: vi.fn(() => of(undefined)),
     purgeScrap: vi.fn(() => of({ deletedItems: 0, deletedRuns: 0 })),
   };
