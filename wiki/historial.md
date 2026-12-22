@@ -4,6 +4,7 @@ Un bloque por cambio. A partir del flujo nuevo, cada entrada enlaza su PR y sus 
 
 | Fecha | Tarea | Cambio | PR / commit | Tokens |
 |---|---|---|---|---|
+| 2026-12-22 | T24 | Ante un HTTP 403 se reintenta una vez con cabeceras de navegador y el error identifica quién bloquea. Sustituye el criterio de T23 de no reintentar | rama `fix/T24-http-403` | — |
 | 2026-12-14 | T12 | smoke.sh inicia sesión antes de consultar la salida por VPN | `git log --grep=T12` | — |
 | 2026-12-14 | T14 | Tests de API de avisos y Telegram | `git log --grep=T14` | — |
 | 2026-12-14 | T16 | Rate limit de login probado por HTTP | `git log --grep=T16` | — |

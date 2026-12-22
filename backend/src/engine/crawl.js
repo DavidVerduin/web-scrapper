@@ -2,6 +2,7 @@
 
 const cheerio = require('cheerio');
 const { parseNumber } = require('./price');
+const { identifyBlocker } = require('../net/denied');
 
 const MAX_PAGES_TOTAL = 500;
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -82,11 +83,13 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
     requests += 1;
     const res = await fetcher(url);
     if (res.status === 403) {
-      // Denegación explícita del sitio: no se reintenta ni se intenta eludir.
+      // El reintento con perfil de navegador, si procede, ya lo hizo el fetcher (net/denied.js).
       // Sólo se muestra origen y ruta (sin query ni cabeceras) para no filtrar datos.
-      res.body?.cancel().catch(() => {});
+      const blocker = identifyBlocker(res.headers, await res.text().catch(() => ''));
       throw new ScrapeError(
-        `acceso denegado por el sitio (HTTP 403) al leer ${safePath(url)}: el sitio no permite esta lectura automatizada`,
+        `acceso denegado por el sitio (HTTP 403) al leer ${safePath(url)}: el sitio no permite esta lectura automatizada`
+          + (blocker ? `; bloqueado por ${blocker}` : '')
+          + (res.browserProfileTried ? '; también falló con el perfil de navegador' : ''),
       );
     }
     if (!res.ok) throw new ScrapeError(`HTTP ${res.status} al leer ${url}`);
