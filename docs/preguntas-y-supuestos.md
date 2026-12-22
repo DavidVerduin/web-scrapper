@@ -75,7 +75,7 @@ se actualiza el plan (`plan-implementacion.md`) y el modelo (`modelo-datos.md`).
 
 | # | Pregunta | Supuesto adoptado |
 |---|----------|-------------------|
-| 8.1 | ¿Dónde se guarda la base SQLite? | En `~/media-server/web-scrapper-manager/data/` como volumen. Esa carpeta se ignora en git, igual que el resto de datos de las apps. |
+| 8.1 | ¿Dónde se guarda la base SQLite? | En `~/projects/media-server/web-scrapper-manager/data/` como volumen. Esa carpeta se ignora en git, igual que el resto de datos de las apps. |
 | 8.2 | ¿Copias de seguridad? | Fuera del alcance de la app. Se documenta cómo copiar el fichero SQLite en caliente (`sqlite3 .backup`). |
 | 8.3 | ¿Logs? | Salida estándar del contenedor, con nivel configurable por variable de entorno. |
 

@@ -18,16 +18,16 @@ proxy de gluetun (VPN). Sólo accesible desde la red local.
 1. Crear la carpeta de datos **antes** del primer arranque (si no, Docker la crea
    como `root` y el contenedor no puede escribir la base):
    ```bash
-   mkdir -p ~/media-server/web-scrapper-manager/data
+   mkdir -p ~/projects/media-server/web-scrapper-manager/data
    ```
-2. En `~/media-server/.env` (ver `env.example`):
+2. En `~/projects/media-server/.env` (ver `env.example`):
    - `WEB_SCRAPPER_ADMIN_PASSWORD`: contraseña del administrador. Si se deja vacía,
      se genera una aleatoria que aparece **una sola vez** en el log del contenedor
      (`docker logs web-scrapper-manager`).
    - `WEB_SCRAPPER_TELEGRAM_BOT_TOKEN`: token del bot (BotFather). Opcional.
 3. Levantar el servicio:
    ```bash
-   cd ~/media-server
+   cd ~/projects/media-server
    docker compose up -d --build web-scrapper-manager
    ```
    La interfaz está en `http://<servidor>:4100`.
@@ -48,7 +48,7 @@ borra todos los scraps y el histórico).
 
 - **Copia de seguridad** (en caliente, con WAL):
   ```bash
-  sqlite3 ~/media-server/web-scrapper-manager/data/web-scrapper-manager.db ".backup '/ruta/destino/wsm-$(date +%F).db'"
+  sqlite3 ~/projects/media-server/web-scrapper-manager/data/web-scrapper-manager.db ".backup '/ruta/destino/wsm-$(date +%F).db'"
   ```
 - **Actualizar la imagen**: `docker compose up -d --build web-scrapper-manager`.
 - **Comprobar la salida por VPN**: `web-scrapper-manager/scripts/smoke.sh`
