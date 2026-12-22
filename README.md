@@ -4,33 +4,41 @@ Gestor de scraps web: define una URL, los pasos de navegación y los campos a
 extraer, programa ejecuciones recurrentes, visualiza precios (mínimos, máximos
 y de interés) y recibe avisos por Telegram cuando un precio cruza un umbral.
 
-Corre como contenedor del stack `media-server` y sale a Internet a través del
-proxy de gluetun (VPN). Sólo accesible desde la red local.
+Proyecto independiente (repo `web-scrapper`). Arranca solo con `docker compose up`
+(puerto 4100). Opcionalmente sale a Internet por el proxy de gluetun del stack
+`media-server` (ver "Salida por VPN"). Sólo accesible desde la red local.
 
 ## Documentación
 
 - [Preguntas y supuestos](docs/preguntas-y-supuestos.md)
 - [Modelo de datos (ER)](docs/modelo-datos.md)
 - [Plan de implementación por fases](docs/plan-implementacion.md)
+- Wiki del proyecto: carpeta [`wiki/`](wiki/)
 
 ## Puesta en marcha
 
-1. Crear la carpeta de datos **antes** del primer arranque (si no, Docker la crea
-   como `root` y el contenedor no puede escribir la base):
-   ```bash
-   mkdir -p ~/projects/media-server/web-scrapper-manager/data
-   ```
-2. En `~/projects/media-server/.env` (ver `env.example`):
+1. (Opcional) `cp .env.example .env` y ajusta:
    - `WEB_SCRAPPER_ADMIN_PASSWORD`: contraseña del administrador. Si se deja vacía,
-     se genera una aleatoria que aparece **una sola vez** en el log del contenedor
-     (`docker logs web-scrapper-manager`).
+     se genera una aleatoria que aparece **una sola vez** en el log
+     (`docker logs web-scrapper`).
    - `WEB_SCRAPPER_TELEGRAM_BOT_TOKEN`: token del bot (BotFather). Opcional.
-3. Levantar el servicio:
+2. Levantar el servicio:
    ```bash
-   cd ~/projects/media-server
-   docker compose up -d --build web-scrapper-manager
+   docker compose up -d
    ```
-   La interfaz está en `http://<servidor>:4100`.
+   La interfaz está en `http://<servidor>:4100`. Los datos quedan en `./data`.
+   La imagen viene de GHCR (la publica el CI); si no existe, se construye en local.
+
+### Salida por VPN (stack media-server)
+
+Con `media-server` levantado, añade a `.env`:
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
+GLUETUN_HTTPPROXY_USER=...      # los mismos valores que en media-server/.env
+GLUETUN_HTTPPROXY_PASSWORD=...
+```
+El override une el contenedor a la red `media-server_default` (configurable con
+`VPN_NETWORK`) y usa `http://gluetun:8888` como proxy. Comprobación: `scripts/smoke.sh`.
 
 Si se pierde la contraseña generada, la forma más simple de recuperarla es fijar
 `WEB_SCRAPPER_ADMIN_PASSWORD` y borrar `data/web-scrapper-manager.db*` (esto
@@ -48,10 +56,10 @@ borra todos los scraps y el histórico).
 
 - **Copia de seguridad** (en caliente, con WAL):
   ```bash
-  sqlite3 ~/projects/media-server/web-scrapper-manager/data/web-scrapper-manager.db ".backup '/ruta/destino/wsm-$(date +%F).db'"
+  sqlite3 ~/projects/web-scrapper/data/web-scrapper-manager.db ".backup '/ruta/destino/wsm-$(date +%F).db'"
   ```
-- **Actualizar la imagen**: `docker compose up -d --build web-scrapper-manager`.
-- **Comprobar la salida por VPN**: `web-scrapper-manager/scripts/smoke.sh`
+- **Actualizar la imagen**: `docker compose up -d --build`.
+- **Comprobar la salida por VPN**: `scripts/smoke.sh`
   (health check y diagnóstico de IP vía proxy).
 - **Retención**: un job diario (`RETENTION_JOB_CRON`, 03:15 por defecto) purga
   los items anteriores a `retention_days` de cada scrap habilitado.

@@ -1,0 +1,12 @@
+# Opcional: saca el tráfico por el proxy de gluetun del stack media-server.
+# Uso: COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml docker compose up -d   (o ponlo en .env)
+# Requiere el stack media-server levantado (red compartida) y GLUETUN_HTTPPROXY_USER/PASSWORD en .env.
+services:
+  web-scrapper:
+    environment:
+      - HTTP_PROXY=http://${GLUETUN_HTTPPROXY_USER}:${GLUETUN_HTTPPROXY_PASSWORD}@gluetun:8888
+    networks: [default, vpn]
+networks:
+  vpn:
+    external: true
+    name: ${VPN_NETWORK:-media-server_default}

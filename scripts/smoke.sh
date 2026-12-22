@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Humo de despliegue: levanta el servicio web-scrapper-manager (y gluetun, del
-# que depende), comprueba el health check y la salida por proxy.
+# Humo de despliegue: levanta el servicio web-scrapper (con el override de VPN si
+# COMPOSE_FILE lo incluye), comprueba el health check y la salida por proxy.
 #
 # El diagnóstico de salida requiere sesión, así que el script inicia sesión con
 # la contraseña de administrador. Orden de búsqueda:
 #   1. WSM_ADMIN_PASSWORD (variable de entorno)
-#   2. WEB_SCRAPPER_ADMIN_PASSWORD en ../.env
+#   2. WEB_SCRAPPER_ADMIN_PASSWORD en .env
 #   3. la contraseña generada en el log del contenedor (sólo la primera vez)
 #
 # Variables de prueba: WSM_SKIP_COMPOSE=1 no ejecuta docker compose.
@@ -29,7 +29,7 @@ resolve_password() {
       return
     fi
   fi
-  docker logs web-scrapper-manager 2>&1 | grep -oP 'contraseña generada: \K\S+' | head -1 || true
+  docker logs web-scrapper 2>&1 | grep -oP 'contraseña generada: \K\S+' | head -1 || true
 }
 
 JAR=""
@@ -39,7 +39,7 @@ main() {
   local body status health egress_status
   if [ "${WSM_SKIP_COMPOSE:-0}" != "1" ]; then
     cd "$ROOT"
-    docker compose up -d --build web-scrapper-manager
+    docker compose up -d --build web-scrapper
   fi
 
   echo "Esperando health check..."

@@ -16,12 +16,12 @@ Al final hay una sección de **lo que no está cubierto**, para que sepas qué n
 |---|---|---|
 | Docker y Docker Compose | Contenedor, tests de frontend y e2e (el host no tiene Node) | `docker compose version` |
 | Stack con gluetun sano | Salida por VPN (H0.2, smoke) | `docker ps` muestra `gluetun (healthy)` |
-| Carpeta de datos creada por tu usuario | La base SQLite debe poder escribirse | `mkdir -p ~/projects/media-server/web-scrapper-manager/data` |
+| Carpeta de datos creada por tu usuario | La base SQLite debe poder escribirse | `mkdir -p ~/projects/web-scrapper/data` |
 | Contraseña de administrador | Login | Variable `WEB_SCRAPPER_ADMIN_PASSWORD` en `.env`, o la generada en `docker logs web-scrapper-manager` la primera vez |
 | Token de bot de Telegram (opcional) | Avisos reales (sección 4.6) | Crear el bot con @BotFather y poner `WEB_SCRAPPER_TELEGRAM_BOT_TOKEN` en `.env` |
-| `TZ` definida en `.env` (`FLARESOLVERR_TZ`) | Crons en hora local | `grep FLARESOLVERR_TZ ~/projects/media-server/.env` |
+| `TZ` definida en `.env` (`TZ`) | Crons en hora local | `grep TZ ~/projects/web-scrapper/.env` |
 
-Todos los comandos se ejecutan desde la raíz del repositorio (`~/projects/media-server`) salvo que se indique otra carpeta.
+Todos los comandos se ejecutan desde la raíz del repositorio (`~/projects/web-scrapper`) salvo que se indique otra carpeta.
 
 ---
 
@@ -55,7 +55,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
 ### 2.1 Despliegue en el contenedor real: `scripts/smoke.sh`
 
 ```bash
-cd ~/projects/media-server
+cd ~/projects/web-scrapper
 web-scrapper-manager/scripts/smoke.sh
 ```
 
@@ -72,7 +72,7 @@ Si no hay contraseña en `.env` ni en el log, el script avisa y sale con código
 ### 2.2 Flujo completo: `scripts/e2e-flow.sh`
 
 ```bash
-cd ~/projects/media-server
+cd ~/projects/web-scrapper
 web-scrapper-manager/scripts/e2e-flow.sh
 ```
 
@@ -83,7 +83,7 @@ Arranca un backend temporal (puerto 4600) con un sitio de fixtures y un bot de T
 ### 2.3 Pruebas de navegador: `scripts/e2e-ui.sh`
 
 ```bash
-cd ~/projects/media-server
+cd ~/projects/web-scrapper
 web-scrapper-manager/scripts/e2e-ui.sh
 ```
 

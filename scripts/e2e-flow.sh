@@ -10,5 +10,5 @@ if command -v node >/dev/null 2>&1 && node -e 'process.exit(Number(process.versi
 fi
 
 exec docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
-  -v "$ROOT/..":/repo -w /repo/web-scrapper-manager \
+  -v "$ROOT":/repo -w /repo \
   node:22-bookworm-slim node scripts/e2e/flow.js

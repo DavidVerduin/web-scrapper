@@ -1,9 +1,8 @@
-# Arranque autónomo: `docker compose up`. Sin configuración: genera la contraseña de admin y la imprime una vez en el log.
-# Dentro del stack media-server se usa el compose de media-server (que añade el proxy de gluetun).
+# Proyecto independiente. Arranque sin configuración: `docker compose up`.
+# Como control-panel: el CI publica la imagen en GHCR y Watchtower (del stack media-server) la actualiza.
+# Si la imagen aún no existe en GHCR, compose la construye en local.
 services:
   web-scrapper:
-    # Misma idea que control-panel: el CI publica la imagen en GHCR y Watchtower la actualiza.
-    # Si aún no existe en GHCR, compose la construye en local.
     image: ghcr.io/${GITHUB_REPO_USER:-davidverduin}/web-scrapper:latest
     build: .
     container_name: web-scrapper
