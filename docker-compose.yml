@@ -2,8 +2,10 @@
 # Dentro del stack media-server se usa el compose de media-server (que añade el proxy de gluetun).
 services:
   web-scrapper:
+    # Misma idea que control-panel: el CI publica la imagen en GHCR y Watchtower la actualiza.
+    # Si aún no existe en GHCR, compose la construye en local.
+    image: ghcr.io/${GITHUB_REPO_USER:-davidverduin}/web-scrapper:latest
     build: .
-    image: web-scrapper:local
     container_name: web-scrapper
     environment:
       - PORT=4100
