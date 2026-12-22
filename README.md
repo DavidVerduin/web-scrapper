@@ -89,7 +89,7 @@ histórico ni en el resumen. Motivos habituales:
 
 | Mensaje | Qué significa | Qué puede hacer |
 |---|---|---|
-| `acceso denegado por el sitio (HTTP 403) …` | El sitio rechaza la lectura automatizada. La aplicación no reintenta ni intenta sortear sus controles de acceso. | Usar una fuente o API autorizada, o contactar con el titular del sitio. |
+| `acceso denegado por el sitio (HTTP 403) …` | El sitio rechaza la lectura automatizada. Antes de fallar, la aplicación ya ha reintentado una vez con las cabeceras de un navegador; el mensaje indica si también falló y quién bloquea (Akamai, Cloudflare…). No resuelve CAPTCHA ni desafíos. | Espaciar las ejecuciones, usar una fuente o API autorizada, o contactar con el titular del sitio. |
 | `HTTP 404 al leer …`, `HTTP 500 al leer …` | La página no existe o el servidor respondió con error. | Revisar la URL inicial y los pasos de navegación; reintentar más tarde. |
 | `fetch failed`, mensajes de tiempo agotado | Error de red o de conexión, también por la salida VPN. | Comprobar la conexión con `scripts/smoke.sh` y reintentar. |
 | `ningún selector devolvió resultados …` | Ninguna página leída coincide con los selectores de los campos. | Revisar los selectores con «Probar sin guardar». |
@@ -110,6 +110,8 @@ cabeceras ni parámetros de la URL.
 | `RETENTION_JOB_CRON` | `15 3 * * *` | Cuándo corre la purga por antigüedad. |
 | `REQUEST_TIMEOUT_MS` | `30000` | Tiempo máximo por petición de scraping. |
 | `SCRAPER_USER_AGENT` | `web-scrapper-manager/0.1 (+uso personal)` | Identificación en las peticiones. |
+| `SCRAPER_BROWSER_FALLBACK` | `1` | Ante un HTTP 403, reintenta una vez con cabeceras de navegador. `0` lo desactiva. |
+| `SCRAPER_BROWSER_USER_AGENT` | Chrome en Linux | User-Agent de ese reintento. |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_WINDOW_MS` / `LOGIN_BLOCK_MS` | `5` / 15 min / 15 min | Límite de intentos de login por IP. |
 
 ## Desarrollo

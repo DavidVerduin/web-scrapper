@@ -8,6 +8,7 @@ const { createSessionStore } = require('./auth/sessions');
 const { createLoginRateLimiter } = require('./auth/ratelimit');
 const { createFetcher } = require('./net/fetcher');
 const { createGuardedFetcher } = require('./net/guard');
+const { createDeniedFallbackFetcher } = require('./net/denied');
 const { createRunCoordinator } = require('./engine/runner');
 const { createScheduler } = require('./scheduler');
 const { createAlertService } = require('./alerts/service');
@@ -45,6 +46,9 @@ function buildServices(config, log = createLogger({ level: config.logLevel })) {
   if (config.scraperAllowPrivate) {
     log.warn('[seguridad] SCRAPER_ALLOW_PRIVATE_TARGETS=1: los scraps pueden leer redes privadas (sólo pruebas)');
     scrapeFetcher = fetchProxied;
+  }
+  if (config.browserFallback) {
+    scrapeFetcher = createDeniedFallbackFetcher(scrapeFetcher, { userAgent: config.browserUserAgent, log });
   }
 
   const alerts = createAlertService({ db, telegram, log });

@@ -17,6 +17,9 @@ function loadConfig(env = process.env) {
     httpProxy: env.HTTP_PROXY || env.http_proxy || null,
     logLevel: env.LOG_LEVEL || 'info',
     userAgent: env.SCRAPER_USER_AGENT || 'web-scrapper-manager/0.1 (+uso personal)',
+    // Ante un 403 se reintenta una vez con cabeceras de navegador (net/denied.js). '0' lo desactiva.
+    browserFallback: env.SCRAPER_BROWSER_FALLBACK !== '0',
+    browserUserAgent: env.SCRAPER_BROWSER_USER_AGENT || undefined,
     requestTimeoutMs: Number(env.REQUEST_TIMEOUT_MS || 30000),
     admin: {
       username: env.ADMIN_USERNAME || 'admin',
