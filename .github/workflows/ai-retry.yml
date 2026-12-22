@@ -1,0 +1,16 @@
+name: ai-retry
+# Reintenta issues bloqueadas (ai-blocked) cuando se reinicia el límite de uso. No gasta tokens si no hay ninguna.
+on:
+  schedule: [{cron: "17 */6 * * *"}]
+  workflow_dispatch:
+permissions: {issues: write, actions: write}
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    env: {GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - run: |
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --label ai-blocked --state open --json number -q '.[].number'); do
+            gh issue edit "$n" --remove-label ai-blocked --repo "$GITHUB_REPOSITORY"
+            gh workflow run ai-task.yml --repo "$GITHUB_REPOSITORY" -f issue="$n"
+          done

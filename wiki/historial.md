@@ -1,0 +1,30 @@
+# Web Scrapper — Historial
+
+Un bloque por cambio. A partir del flujo nuevo, cada entrada enlaza su PR y sus métricas de tokens. Las anteriores (T01–T23) se migran desde `docs/` y enlazan a su commit (`git log --grep=Tnn`).
+
+| Fecha | Tarea | Cambio | PR / commit | Tokens |
+|---|---|---|---|---|
+| 2026-12-14 | T12 | smoke.sh inicia sesión antes de consultar la salida por VPN | `git log --grep=T12` | — |
+| 2026-12-14 | T14 | Tests de API de avisos y Telegram | `git log --grep=T14` | — |
+| 2026-12-14 | T16 | Rate limit de login probado por HTTP | `git log --grep=T16` | — |
+| 2026-12-14 | T19 | Protección SSRF en el scraping | `git log --grep=T19` | — |
+| 2026-12-14 | T18 | Zona horaria del servicio (TZ) | `git log --grep=T18` | — |
+| 2026-12-14 | T13 | LOG_LEVEL con efecto real | `git log --grep=T13` | — |
+| 2026-12-14 | T20 | Aviso cuando la identidad entre ejecuciones es inestable | `git log --grep=T20` | — |
+| 2026-12-14 | T17 | Sesiones persistentes en SQLite | `git log --grep=T17` | — |
+| 2026-12-14 | T15 | Tests del arranque del servicio | `git log --grep=T15` | — |
+| 2026-12-14 | T10 | Diagnóstico de salida al arrancar | `git log --grep=T10` | — |
+| 2026-12-14 | T07 | Lista de scraps con mínimo y último precio (API) | `git log --grep=T07` | — |
+| 2026-12-14 | T08 | Tarjeta de resumen con formato de precio del scrap | `git log --grep=T08` | — |
+| 2026-12-14 | T07 (interfaz) | La lista muestra mínimo y último en cada tarjeta | `git log --grep=T07` | — |
+| 2026-12-14 | T21 | Proxy de desarrollo para ng serve | `git log --grep=T21` | — |
+| 2026-12-14 | T09 | Aviso de robots.txt y términos al crear un scrap | `git log --grep=T09` | — |
+| 2026-12-14 | T06 | Borrado de scrap y purga desde la interfaz, con confirmación | `git log --grep=T06` | — |
+| 2026-12-14 | T05 | Interfaz de avisos de precio y de Telegram | `git log --grep=T05` | — |
+| 2026-12-14 | T04 | Script e2e del flujo completo | `git log --grep=T04` | — |
+| 2026-12-14 | T01 | Test e2e de layout (360×740 y 1366×768) | `git log --grep=T01` | — |
+| 2026-12-14 | T02 | Test e2e de visualización: móvil y escritorio | `git log --grep=T02` | — |
+| 2026-12-14 | T03 | Test e2e de borrado: confirmar y cancelar | `git log --grep=T03` | — |
+
+## Hecho después (sin entrada propia en el registro antiguo)
+- T22 · Programación por frecuencias más intuitiva y T23 · diagnóstico de HTTP 403 (commit `01ea4c8`).

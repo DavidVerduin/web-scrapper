@@ -1,0 +1,32 @@
+# Web Scrapper — Técnica
+
+## Stack
+- Backend: Node.js 22, SQLite (`better-sqlite3`), `cheerio` para el DOM estático, `cron-parser`, `bcryptjs`.
+- Frontend: Angular 22 con signals, tema oscuro, responsive. Se compila en el Dockerfile y lo sirve el propio backend.
+- Contenedor: Dockerfile multi-etapa (web → deps → runtime), usuario no root, `HEALTHCHECK` en `/api/health`, datos en el volumen `/data`.
+
+## Modelo de datos
+Tablas: `users`, `telegram_settings`, `scraps`, `scrap_steps`, `scrap_fields`, `scrap_runs`, `scraped_items`, `item_values`, `price_alerts`, `alert_events`. Borrar un scrap borra en cascada todo lo suyo (`PRAGMA foreign_keys = ON`).
+Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md` del repo.
+
+## Decisiones (ADR resumidos)
+| Decisión | Motivo |
+|---|---|
+| Sesiones en SQLite (T17) | Reiniciar el contenedor no obliga a volver a entrar. |
+| Protección SSRF (T19): se rechazan IP literales y nombres locales | Evitar que un scrap apunte a la LAN o al loopback. |
+| Edición de campos por **nombre** | Conserva `id`, avisos y valores históricos al editar. |
+| Avisos con `armed` y `cooldown_hours` | Avisar una vez por cruce, no en cada ejecución. |
+| `below`: `valor <= umbral`; `above`: `valor >= umbral` | Semántica inclusiva, sobre mínimo/máximo del campo en la ejecución. |
+| Retención: se borran items con `captured_at < now − retention_days` | El dato justo en el límite se conserva. |
+| Token del bot en `.env`, no en BD | Secretos fuera de datos y de git. |
+| `TZ` definida en el compose (T18) | Los crons corren en hora local. |
+| Rate limit de login (429 + `Retry-After`) | Frenar fuerza bruta. |
+| Salida solo por proxy de gluetun; diagnóstico de IP al arrancar (T10) | Garantizar que el tráfico sale por la VPN. |
+
+## Pruebas
+- Backend: `cd backend && npm test`. Frontend: unitarios Vitest y e2e Playwright (360×740 y 1366×768).
+- Scripts: `scripts/smoke.sh` (contenedor real), `scripts/e2e-flow.sh` (flujo completo con fixture y bot simulado), `scripts/e2e-ui.sh` (navegador).
+
+## Operación
+- Arranque: `docker compose up -d --build web-scrapper-manager`; interfaz en el puerto 4100.
+- Contraseña de admin: `WEB_SCRAPPER_ADMIN_PASSWORD`; si está vacía se genera una y se muestra una sola vez en el log.

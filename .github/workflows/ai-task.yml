@@ -1,0 +1,12 @@
+name: ai-task
+on:
+  issues: {types: [labeled]}
+  workflow_dispatch:
+    inputs:
+      issue: {description: "Nº de issue", required: true}
+jobs:
+  ai:
+    if: github.event_name == 'workflow_dispatch' || contains(fromJSON('["ai-feature","ai-bugfix"]'), github.event.label.name)
+    uses: DavidVerduin/ecosystem-workflows/.github/workflows/ai-task.yml@main
+    with: {issue: "${{ inputs.issue || github.event.issue.number }}"}
+    secrets: inherit

@@ -1,0 +1,18 @@
+# Arranque autónomo: `docker compose up`. Sin configuración: genera la contraseña de admin y la imprime una vez en el log.
+# Dentro del stack media-server se usa el compose de media-server (que añade el proxy de gluetun).
+services:
+  web-scrapper:
+    build: .
+    image: web-scrapper:local
+    container_name: web-scrapper
+    environment:
+      - PORT=4100
+      - ADMIN_USERNAME=${WEB_SCRAPPER_ADMIN_USER:-admin}
+      - ADMIN_PASSWORD=${WEB_SCRAPPER_ADMIN_PASSWORD:-}
+      - TELEGRAM_BOT_TOKEN=${WEB_SCRAPPER_TELEGRAM_BOT_TOKEN:-}
+      - HTTP_PROXY=${HTTP_PROXY:-}
+      - TZ=${TZ:-Europe/Madrid}
+      - LOG_LEVEL=info
+    ports: ["4100:4100"]
+    volumes: ["./data:/data"]
+    restart: unless-stopped
