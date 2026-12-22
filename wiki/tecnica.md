@@ -28,5 +28,6 @@ Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md`
 - Scripts: `scripts/smoke.sh` (contenedor real), `scripts/e2e-flow.sh` (flujo completo con fixture y bot simulado), `scripts/e2e-ui.sh` (navegador).
 
 ## Operación
-- Arranque: `docker compose up -d --build web-scrapper-manager`; interfaz en el puerto 4100.
+- Arranque: `docker compose up -d` (proyecto autónomo); interfaz en el puerto 4100. Salida por VPN opcional con `docker-compose.vpn.yml` (red externa `media-server_default`, proxy de gluetun).
+- Despliegue: el CI publica `ghcr.io/<usuario>/web-scrapper` y Watchtower actualiza el contenedor.
 - Contraseña de admin: `WEB_SCRAPPER_ADMIN_PASSWORD`; si está vacía se genera una y se muestra una sola vez en el log.
