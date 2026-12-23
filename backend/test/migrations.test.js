@@ -10,7 +10,7 @@ test('aplicar las migraciones dos veces no falla y no las repite', () => {
   const second = migrate(db);
   assert.deepEqual(second, [], 'la segunda pasada no debe aplicar nada');
   const rows = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all();
-  assert.deepEqual(rows.map((r) => r.version), ['001_init', '002_scraps', '003_alerts', '004_sessions']);
+  assert.deepEqual(rows.map((r) => r.version), ['001_init', '002_scraps', '003_alerts', '004_sessions', '005_failure_notified']);
   db.close();
 });
 

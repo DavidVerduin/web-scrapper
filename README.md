@@ -52,6 +52,13 @@ borra todos los scraps y el histórico).
 3. `PUT /api/telegram` con `{"chat_id": "...", "enabled": true}` y compruebe con
    `POST /api/telegram/test`.
 
+### Aviso de fallos
+
+Con Telegram activado, si una ejecución **programada** falla, o termina sin precio
+en un campo con aviso, el bot envía un mensaje con el motivo. Es un único mensaje
+por racha: no se repite hasta que el scrap se recupera y vuelve a fallar. Si el
+mensaje no se puede enviar, se reintenta en la siguiente ejecución fallida.
+
 ## Operación
 
 - **Copia de seguridad** (en caliente, con WAL):

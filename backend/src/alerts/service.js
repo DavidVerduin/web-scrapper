@@ -3,6 +3,7 @@
 const { evaluateRule } = require('./evaluate');
 const { loadScrap } = require('../scraps/repo');
 
+const MAX_REASON = 300;
 const DIRECTION_TEXT = { below: 'por debajo de', above: 'por encima de' };
 
 /**
@@ -31,16 +32,12 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
     return row ? row.value : null;
   }
 
-  async function notify(scrap, rule, field, observed) {
+  async function send(scrap, text) {
     const settings = settingsFor().get(scrap.id);
     if (!telegram) return { notified: 0, error: 'sin token de Telegram configurado' };
     if (!settings || !settings.enabled || !settings.chat_id) {
       return { notified: 0, error: 'Telegram no está activado o no hay chat_id' };
     }
-    const currency = scrap.currency ? ` ${scrap.currency}` : '';
-    const text = notifyText
-      ? notifyText({ scrap, rule, field, observed })
-      : `${scrap.name}: ${field.name} = ${observed}${currency} (${DIRECTION_TEXT[rule.direction]} ${rule.threshold}${currency})`;
     try {
       await telegram.sendMessage(settings.chat_id, text);
       return { notified: 1, error: null };
@@ -49,8 +46,61 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
     }
   }
 
+  function notify(scrap, rule, field, observed) {
+    const currency = scrap.currency ? ` ${scrap.currency}` : '';
+    const text = notifyText
+      ? notifyText({ scrap, rule, field, observed })
+      : `${scrap.name}: ${field.name} = ${observed}${currency} (${DIRECTION_TEXT[rule.direction]} ${rule.threshold}${currency})`;
+    return send(scrap, text);
+  }
+
+  /** Motivo por el que la ejecución no sirve para vigilar el precio, o null si todo va bien. */
+  function failureReason(runId, scrapId) {
+    const run = db.prepare('SELECT status, error_message FROM scrap_runs WHERE id = ?').get(runId);
+    if (run.status !== 'ok') return run.error_message || 'error desconocido';
+    const missing = db
+      .prepare(
+        `SELECT DISTINCT f.name FROM price_alerts a JOIN scrap_fields f ON f.id = a.field_id
+          WHERE a.scrap_id = ? AND a.enabled = 1 AND NOT EXISTS (
+            SELECT 1 FROM item_values v JOIN scraped_items i ON i.id = v.item_id
+             WHERE i.run_id = ? AND v.field_id = a.field_id AND v.numeric_value IS NOT NULL)`,
+      )
+      .all(scrapId, runId)
+      .map((r) => r.name);
+    return missing.length ? `sin precio en los campos con aviso: ${missing.join(', ')}` : null;
+  }
+
+  /**
+   * Avisa de los fallos de las ejecuciones programadas (en las manuales el
+   * usuario ya ve el resultado). Un mensaje por racha: no se repite hasta que el
+   * scrap se recupera. Si el envío falla (p. ej. VPN caída), se reintenta en la
+   * siguiente ejecución fallida.
+   */
+  async function checkFailure(runId, scrapId) {
+    const run = db.prepare('SELECT trigger FROM scrap_runs WHERE id = ?').get(runId);
+    const scrap = loadScrap(db, scrapId);
+    if (!run || !scrap) return; // borrado mientras se ejecutaba
+    const setNotified = (v) => db.prepare('UPDATE scraps SET failure_notified = ? WHERE id = ?').run(v, scrapId);
+
+    const reason = failureReason(runId, scrapId);
+    if (!reason) {
+      if (scrap.failure_notified) setNotified(0);
+      return;
+    }
+    if (run.trigger !== 'cron' || scrap.failure_notified) return;
+
+    const short = reason.length > MAX_REASON ? `${reason.slice(0, MAX_REASON)}…` : reason;
+    const outcome = await send(
+      scrap,
+      `⚠️ ${scrap.name}: la ejecución programada ha fallado, no se está vigilando el precio.\nMotivo: ${short}`,
+    );
+    if (outcome.error) log.warn(`[alerts] fallo del scrap ${scrapId} sin avisar: ${outcome.error}`);
+    else setNotified(1);
+  }
+
   /** Hook tras cada ejecución. Nunca lanza: los errores quedan en el log y en alert_events. */
   async function afterRun({ runId, scrapId, status }) {
+    await checkFailure(runId, scrapId);
     if (status !== 'ok') return;
     const rules = db.prepare('SELECT * FROM price_alerts WHERE scrap_id = ? AND enabled = 1 ORDER BY id').all(scrapId);
     if (rules.length === 0) return;
