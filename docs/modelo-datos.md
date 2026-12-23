@@ -47,6 +47,7 @@ erDiagram
         INTEGER request_delay_ms
         TEXT price_decimal_separator
         TEXT currency
+        INTEGER failure_notified
         DATETIME created_at
         DATETIME updated_at
     }
@@ -150,3 +151,4 @@ erDiagram
 - Al editar un scrap, los campos se sincronizan por **nombre**: los que siguen existiendo conservan su `id`, así los avisos y valores históricos no se pierden. Quitar un campo sí borra sus valores y avisos (cascada).
 - Retención: se borran los items con `captured_at < now − retention_days`. Un dato exactamente en el límite se conserva.
 - Avisos: `below` avisa si `valor <= umbral`, `above` si `valor >= umbral`. El valor observado es el mínimo (below) o máximo (above) del campo en la ejecución.
+- Aviso de fallos: `scraps.failure_notified` (migración `005`) vale 1 si ya se avisó del fallo actual. Sólo se marca si Telegram aceptó el mensaje, y vuelve a 0 cuando una ejecución termina bien.
