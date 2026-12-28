@@ -143,7 +143,7 @@ erDiagram
 | `scrap_runs` | Historial de ejecuciones. | `status`: `running` \| `ok` \| `error` \| `skipped` (un disparo cron omitido porque la ejecución anterior sigue en curso). `trigger`: `cron` \| `manual`. |
 | `scraped_items` | Un producto encontrado en una ejecución. | `item_key` agrupa el histórico de un mismo producto. |
 | `item_values` | Valor de cada campo para un item. | Guarda `raw_text` (lo que leyó el DOM) y `numeric_value` (normalizado, para mínimos y máximos). |
-| `price_alerts` | Regla de aviso sobre un campo. | `direction`: `below` \| `above`. `cooldown_hours` evita repetir el aviso. `armed` (añadido): 1 si puede avisar, 0 tras avisar de un cruce hasta que el valor sale del rango. |
+| `price_alerts` | Regla de aviso sobre un campo. | `kind`: `fixed` \| `percent` \| `minimum`. `direction`: `below` \| `above`. `cooldown_hours` evita repetir el aviso. `armed` (añadido): 1 si puede avisar, 0 tras avisar de un cruce hasta que el valor sale del rango. |
 | `alert_events` | Registro de cada aviso disparado. | `notified` y `notify_error` permiten reintentar o diagnosticar el envío a Telegram. |
 
 ## Reglas de integridad
@@ -159,6 +159,7 @@ erDiagram
 - Al editar un scrap, los campos se sincronizan por **nombre**: los que siguen existiendo conservan su `id`, así los avisos y valores históricos no se pierden. Quitar un campo sí borra sus valores y avisos (cascada).
 - Retención: se borran los items con `captured_at < now − retention_days`. Un dato exactamente en el límite se conserva.
 - Avisos: `below` avisa si `valor <= umbral`, `above` si `valor >= umbral`. El valor observado es el mínimo (below) o máximo (above) del campo en la ejecución.
+- Avisos relativos: `price_alerts.kind` y `reference` (migración `008`). En `percent`, `threshold` es el porcentaje de bajada; en `minimum` no se usa. `reference` es el precio con el que se compara: el que había al crear el aviso (en `minimum`, el más bajo guardado) y, tras cada aviso, el avisado. Compararse con él y no con la lectura anterior evita perder una bajada lenta o la que llega dentro de `cooldown_hours`. `alert_events.reference` guarda con qué se comparó, para que un aviso reenviado diga lo mismo.
 - Páginas sin resultados: `failed_pages` (migración `007`) guarda, con gzip, la última página leída por una ejecución que no encontró nada. Como mucho 3 por scrap; se borran con la ejecución.
 - Avisos sin enviar: `alert_events.pending` (migración `006`) vale 1 si el envío falló por algo temporal. Se reintenta cada 10 minutos y, pasadas 24 horas, se abandona.
 - Aviso de fallos: `scraps.failure_notified` (migración `005`) vale 1 si ya se avisó del fallo actual. Sólo se marca si Telegram aceptó el mensaje, y vuelve a 0 cuando una ejecución termina bien.

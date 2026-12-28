@@ -7,6 +7,15 @@ const MAX_REASON = 300;
 const PENDING_MAX_MS = 24 * 60 * 60 * 1000;
 const DIRECTION_TEXT = { below: 'por debajo de', above: 'por encima de' };
 
+/** Por qué salta el aviso, para el mensaje. `reference` es el precio con el que se comparó. */
+function reasonText(rule, observed, reference, currency) {
+  if (rule.kind === 'percent') {
+    return `baja un ${((1 - observed / reference) * 100).toFixed(1).replace('.', ',')} % desde ${reference}${currency}`;
+  }
+  if (rule.kind === 'minimum') return `mínimo histórico, baja desde ${reference}${currency}`;
+  return `${DIRECTION_TEXT[rule.direction]} ${rule.threshold}${currency}`;
+}
+
 /**
  * Evalúa las reglas de aviso de un scrap al terminar una ejecución correcta.
  *
@@ -36,6 +45,17 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
     return row ? row.value : null;
   }
 
+  /** Precio más bajo guardado de un campo, sin contar la ejecución que se evalúa. */
+  function lowestBefore(runId, fieldId) {
+    return db
+      .prepare(
+        `SELECT MIN(v.numeric_value) AS value FROM item_values v
+           JOIN scraped_items i ON i.id = v.item_id
+          WHERE i.run_id <> ? AND v.field_id = ?`,
+      )
+      .get(runId, fieldId).value;
+  }
+
   async function send(scrap, text) {
     const settings = settingsFor().get(scrap.id);
     if (!telegram) return { notified: 0, error: 'sin token de Telegram configurado' };
@@ -50,11 +70,11 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
     }
   }
 
-  function notify(scrap, rule, field, observed, detectedAt = null) {
+  function notify(scrap, rule, field, observed, reference, detectedAt = null) {
     const currency = scrap.currency ? ` ${scrap.currency}` : '';
     const text = notifyText
       ? notifyText({ scrap, rule, field, observed })
-      : `${scrap.name}: ${field.name} = ${observed}${currency} (${DIRECTION_TEXT[rule.direction]} ${rule.threshold}${currency})`;
+      : `${scrap.name}: ${field.name} = ${observed}${currency} (${reasonText(rule, observed, reference, currency)})`;
     const late = detectedAt
       ? ` · detectado el ${new Date(detectedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}`
       : '';
@@ -124,8 +144,11 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
       const observed = observedValue(runId, rule.field_id, rule.direction);
       const decision = evaluateRule(
         {
+          kind: rule.kind,
           direction: rule.direction,
           threshold: rule.threshold,
+          reference: rule.reference,
+          lowest: rule.kind === 'minimum' ? lowestBefore(runId, rule.field_id) : null,
           cooldownHours: rule.cooldown_hours,
           armed: rule.armed,
           lastTriggeredAt: rule.last_triggered_at,
@@ -133,20 +156,22 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
         observed,
         nowDate.getTime(),
       );
+      const armed = decision.armed ? 1 : 0;
+      const reference = decision.reference ?? rule.reference;
       if (!decision.fire) {
-        if (decision.armed !== !!rule.armed) {
-          db.prepare('UPDATE price_alerts SET armed = ? WHERE id = ?').run(decision.armed ? 1 : 0, rule.id);
+        if (armed !== rule.armed || reference !== rule.reference) {
+          db.prepare('UPDATE price_alerts SET armed = ?, reference = ? WHERE id = ?').run(armed, reference, rule.id);
         }
         continue;
       }
 
       const triggeredAt = nowDate.toISOString();
-      db.prepare('UPDATE price_alerts SET armed = 0, last_triggered_at = ? WHERE id = ?').run(triggeredAt, rule.id);
+      db.prepare('UPDATE price_alerts SET armed = ?, reference = ?, last_triggered_at = ? WHERE id = ?').run(armed, reference, triggeredAt, rule.id);
       const eventId = db
-        .prepare('INSERT INTO alert_events (alert_id, run_id, observed_value, notified, notify_error, triggered_at) VALUES (?, ?, ?, 0, NULL, ?)')
-        .run(rule.id, runId, observed, triggeredAt).lastInsertRowid;
+        .prepare('INSERT INTO alert_events (alert_id, run_id, observed_value, reference, notified, notify_error, triggered_at) VALUES (?, ?, ?, ?, 0, NULL, ?)')
+        .run(rule.id, runId, observed, rule.reference, triggeredAt).lastInsertRowid;
 
-      const outcome = await notify(scrap, rule, field, observed);
+      const outcome = await notify(scrap, rule, field, observed, rule.reference);
       saveOutcome(eventId, outcome);
       if (outcome.error) {
         log.warn(`[alerts] aviso ${rule.id} registrado sin enviar${outcome.retry ? ' (se reintentará)' : ''}: ${outcome.error}`);
@@ -165,7 +190,7 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
     try {
       const rows = db
         .prepare(
-          `SELECT e.id AS event_id, e.observed_value, e.triggered_at, a.*
+          `SELECT e.id AS event_id, e.observed_value, e.triggered_at, e.reference AS compared_with, a.*
              FROM alert_events e JOIN price_alerts a ON a.id = e.alert_id
             WHERE e.pending = 1 AND a.enabled = 1 ORDER BY e.id`,
         )
@@ -179,7 +204,7 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
         const scrap = loadScrap(db, row.scrap_id);
         const field = scrap?.fields.find((f) => f.id === row.field_id);
         if (!field) continue; // borrado mientras se enviaba otro
-        const outcome = await notify(scrap, row, field, row.observed_value, row.triggered_at);
+        const outcome = await notify(scrap, row, field, row.observed_value, row.compared_with, row.triggered_at);
         saveOutcome(row.event_id, outcome);
         if (!outcome.error) log.info(`[alerts] aviso ${row.id} enviado con retraso (valor ${row.observed_value})`);
       }

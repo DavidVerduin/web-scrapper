@@ -99,7 +99,8 @@ export class PriceBoardComponent {
   readonly thresholds = computed(() =>
     this.alerts().flatMap((a) => {
       const line = this.lines().find((l) => l.id === a.field_id);
-      return a.enabled && line ? [{ value: a.threshold, label: `Aviso de ${line.name}: ${this.fmt(a.threshold)}`, below: a.direction === 'below' }] : [];
+      if (!a.enabled || !line || a.trigger_price === null) return [];
+      return [{ value: a.trigger_price, label: `Aviso de ${line.name}: ${this.fmt(a.trigger_price)}`, below: a.direction === 'below' }];
     }),
   );
 

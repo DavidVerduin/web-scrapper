@@ -4,6 +4,7 @@ Un bloque por cambio. A partir del flujo nuevo, cada entrada enlaza su PR y sus 
 
 | Fecha | Tarea | Cambio | PR / commit | Tokens |
 |---|---|---|---|---|
+| 2026-12-28 | #16 | Avisos por bajada en porcentaje y por mínimo histórico, además del precio fijo; cada uno dice a qué precio saltaría y se ve en el gráfico | rama `feat/16-avisos-relativos` | — |
 | 2026-12-28 | #14 | Interfaz rediseñada, con el estilo de Ogacount y Ogaspendio; gráfico con una línea por campo de precio y el umbral del aviso; cada aviso dice qué precio vigila y cuánto le falta | rama `feat/14-interfaz` | — |
 | 2026-12-28 | #12 | Las páginas se analizan en un hilo aparte con límite de memoria y de tiempo: una muy pesada hace fallar su ejecución, no el servicio | rama `fix/12-analisis-aislado` | — |
 | 2026-12-28 | — | Análisis de mejoras y de rendimiento: ver «Mejoras pendientes» | rama `docs/mejoras-y-rendimiento` | — |

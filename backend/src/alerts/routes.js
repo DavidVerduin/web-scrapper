@@ -2,9 +2,12 @@
 
 const express = require('express');
 const { loadScrap } = require('../scraps/repo');
+const { fieldPrices } = require('../scraps/data');
+const { triggerPrice } = require('./evaluate');
 const { TelegramError } = require('../telegram/client');
 
 const DIRECTIONS = ['below', 'above'];
+const KINDS = ['fixed', 'percent', 'minimum'];
 const CHAT_ID_RE = /^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{4,31})$/;
 
 const parseId = (raw) => (/^\d+$/.test(raw) ? Number(raw) : null);
@@ -14,8 +17,14 @@ function validateAlert(body, { requireScrap }) {
   const fail = (field, message) => errors.push({ field, message });
   const b = body || {};
   if (requireScrap && !Number.isInteger(b.scrap_id)) fail('scrap_id', 'obligatorio (entero)');
-  if (!DIRECTIONS.includes(b.direction)) fail('direction', 'debe ser below o above');
-  if (typeof b.threshold !== 'number' || !Number.isFinite(b.threshold)) fail('threshold', 'debe ser un número');
+  const kind = b.kind === undefined ? 'fixed' : b.kind;
+  if (!KINDS.includes(kind)) fail('kind', 'debe ser fixed, percent o minimum');
+  // percent y minimum sólo vigilan bajadas; minimum no necesita umbral.
+  const direction = kind === 'fixed' ? b.direction : 'below';
+  const threshold = kind === 'minimum' ? 0 : b.threshold;
+  if (!DIRECTIONS.includes(direction)) fail('direction', 'debe ser below o above');
+  if (typeof threshold !== 'number' || !Number.isFinite(threshold)) fail('threshold', 'debe ser un número');
+  else if (kind === 'percent' && (threshold <= 0 || threshold >= 100)) fail('threshold', 'debe ser un porcentaje entre 0 y 100');
   const cooldown = b.cooldown_hours === undefined ? 24 : b.cooldown_hours;
   if (!Number.isInteger(cooldown) || cooldown < 0 || cooldown > 8760) fail('cooldown_hours', 'entero entre 0 y 8760');
   const enabled = b.enabled === undefined ? true : b.enabled;
@@ -23,14 +32,14 @@ function validateAlert(body, { requireScrap }) {
   if (b.field_id !== undefined && b.field_id !== null && !Number.isInteger(b.field_id)) fail('field_id', 'entero');
   return errors.length
     ? { ok: false, errors }
-    : { ok: true, data: { direction: b.direction, threshold: b.threshold, cooldown_hours: cooldown, enabled, field_id: b.field_id ?? null } };
+    : { ok: true, data: { kind, direction, threshold, cooldown_hours: cooldown, enabled, field_id: b.field_id ?? null } };
 }
 
 /**
  * Avisos por precio. Montado bajo /api/alerts.
  *   GET    /?scrap_id=   lista de reglas
  *   POST   /             crea (field_id por defecto: el precio de interés del scrap)
- *   PUT    /:id          edita
+ *   PUT    /:id          edita y empieza a comparar desde el precio actual
  *   DELETE /:id          borra
  *   GET    /:id/events   avisos disparados
  */
@@ -51,10 +60,19 @@ function createAlertsRouter({ db, log = console }) {
     return row;
   }
 
+  /** Precio con el que empieza a comparar una regla: el actual, o el mínimo guardado. */
+  function startReference(kind, scrapId, fieldId) {
+    if (kind === 'fixed') return null;
+    const { last, min } = fieldPrices(db, scrapId, fieldId);
+    return kind === 'percent' ? last : min;
+  }
+
   const present = (r) => ({
     id: r.id,
     scrap_id: r.scrap_id,
     field_id: r.field_id,
+    kind: r.kind,
+    trigger_price: triggerPrice(r, r.kind === 'minimum' ? fieldPrices(db, r.scrap_id, r.field_id).min : null),
     direction: r.direction,
     threshold: r.threshold,
     cooldown_hours: r.cooldown_hours,
@@ -92,10 +110,10 @@ function createAlertsRouter({ db, log = console }) {
 
     const info = db
       .prepare(
-        `INSERT INTO price_alerts (scrap_id, field_id, direction, threshold, enabled, cooldown_hours, armed)
-         VALUES (?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO price_alerts (scrap_id, field_id, kind, reference, direction, threshold, enabled, cooldown_hours, armed)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       )
-      .run(scrap.id, fieldId, v.data.direction, v.data.threshold, v.data.enabled ? 1 : 0, v.data.cooldown_hours);
+      .run(scrap.id, fieldId, v.data.kind, startReference(v.data.kind, scrap.id, fieldId), v.data.direction, v.data.threshold, v.data.enabled ? 1 : 0, v.data.cooldown_hours);
     const row = db.prepare('SELECT * FROM price_alerts WHERE id = ?').get(info.lastInsertRowid);
     return res.status(201).json({ alert: present(row) });
   });
@@ -103,12 +121,12 @@ function createAlertsRouter({ db, log = console }) {
   router.put('/:id', (req, res) => {
     const existing = ownAlert(req, res);
     if (!existing) return undefined;
-    const v = validateAlert({ ...req.body, scrap_id: existing.scrap_id }, { requireScrap: false });
+    const v = validateAlert({ kind: existing.kind, ...req.body, scrap_id: existing.scrap_id }, { requireScrap: false });
     if (!v.ok) return res.status(400).json({ error: 'datos no válidos', errors: v.errors });
     db.prepare(
-      `UPDATE price_alerts SET direction = ?, threshold = ?, cooldown_hours = ?, enabled = ?, armed = 1
+      `UPDATE price_alerts SET kind = ?, reference = ?, direction = ?, threshold = ?, cooldown_hours = ?, enabled = ?, armed = 1
        WHERE id = ?`,
-    ).run(v.data.direction, v.data.threshold, v.data.cooldown_hours, v.data.enabled ? 1 : 0, existing.id);
+    ).run(v.data.kind, startReference(v.data.kind, existing.scrap_id, existing.field_id), v.data.direction, v.data.threshold, v.data.cooldown_hours, v.data.enabled ? 1 : 0, existing.id);
     const row = db.prepare('SELECT * FROM price_alerts WHERE id = ?').get(existing.id);
     return res.json({ alert: present(row) });
   });

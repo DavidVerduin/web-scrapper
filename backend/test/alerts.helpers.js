@@ -73,11 +73,11 @@ function setupAlerts({ withToken = true, botStatus = 200, nowMs = Date.parse('20
   };
 }
 
-function addRule(env, { direction = 'below', threshold = 50, cooldown_hours = 24, enabled = 1 } = {}) {
+function addRule(env, { kind = 'fixed', reference = null, direction = 'below', threshold = 50, cooldown_hours = 24, enabled = 1 } = {}) {
   const info = env.db.prepare(
-    `INSERT INTO price_alerts (scrap_id, field_id, direction, threshold, enabled, cooldown_hours, armed)
-     VALUES (?, ?, ?, ?, ?, ?, 1)`,
-  ).run(env.scrapId, env.priceField.id, direction, threshold, enabled, cooldown_hours);
+    `INSERT INTO price_alerts (scrap_id, field_id, kind, reference, direction, threshold, enabled, cooldown_hours, armed)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+  ).run(env.scrapId, env.priceField.id, kind, reference, direction, threshold, enabled, cooldown_hours);
   return info.lastInsertRowid;
 }
 

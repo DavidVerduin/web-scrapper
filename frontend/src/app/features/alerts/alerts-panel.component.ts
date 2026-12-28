@@ -1,13 +1,17 @@
 import { Component, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { AlertRule, FieldSeries } from '../../core/models';
+import { AlertKind, AlertRule, FieldSeries } from '../../core/models';
 import { formatPrice, formatWhen } from '../../core/format';
 
+type Condition = 'below' | 'above' | 'percent' | 'minimum';
+
 /**
- * Avisos de precio de un scrap: lista, alta y borrado. El umbral se envía como
- * número; "below" avisa si el precio baja o iguala el umbral, "above" si lo sube o iguala.
+ * Avisos de precio de un scrap: lista, alta y borrado. Un aviso salta por un
+ * precio fijo, por una bajada en porcentaje o por un mínimo histórico; en los dos
+ * últimos el servidor dice a qué precio saltaría ahora.
  */
 @Component({
   selector: 'app-alerts-panel',
@@ -19,13 +23,13 @@ import { formatPrice, formatWhen } from '../../core/format';
         @for (a of rules(); track a.id) {
           <li>
             <div>
-              <p><strong>{{ a.name }}</strong> {{ a.direction === 'below' ? 'baja de' : 'sube de' }} <strong>{{ fmt(a.threshold) }}</strong></p>
+              <p><strong>{{ a.name }}</strong> {{ a.verb }} <strong>{{ a.amount }}</strong></p>
               <p class="muted small">{{ a.enabled ? a.distance : 'En pausa' }}{{ a.last_triggered_at ? ' · último aviso ' + formatWhen(a.last_triggered_at) : '' }}</p>
             </div>
             <button type="button" class="btn quiet danger" (click)="remove(a.id)" [attr.aria-label]="'Borrar el aviso de ' + a.name">Borrar</button>
           </li>
         } @empty {
-          <li class="muted">Sin avisos. Añada uno y recibirá un mensaje de Telegram cuando el precio cruce el umbral.</li>
+          <li class="muted">Sin avisos. Añada uno y recibirá un mensaje de Telegram cuando el precio baje.</li>
         }
       </ul>
 
@@ -37,14 +41,19 @@ import { formatPrice, formatWhen } from '../../core/format';
             </select>
           </label>
         }
-        <label>Avisar si
-          <select formControlName="direction">
-            <option value="below">baja de</option>
-            <option value="above">sube de</option>
+        <label class="wide">Avisar si
+          <select formControlName="condition">
+            <option value="below">baja de un precio</option>
+            <option value="above">sube de un precio</option>
+            <option value="percent">baja un porcentaje</option>
+            <option value="minimum">marca un mínimo histórico</option>
           </select>
         </label>
-        <label>Umbral{{ currency() ? ' (' + currency() + ')' : '' }}<input type="number" step="any" inputmode="decimal" formControlName="threshold" /></label>
-        <label class="wide">Horas mínimas entre avisos<input type="number" formControlName="cooldown_hours" min="0" max="8760" /></label>
+        @if (condition() !== 'minimum') {
+          <label>{{ condition() === 'percent' ? 'Porcentaje (%)' : 'Umbral' + (currency() ? ' (' + currency() + ')' : '') }}<input type="number" step="any" inputmode="decimal" formControlName="threshold" /></label>
+        }
+        <label>Horas mínimas entre avisos<input type="number" formControlName="cooldown_hours" min="0" max="8760" /></label>
+        @if (preview(); as p) { <p class="wide small muted" data-testid="alert-preview">{{ p }}</p> }
         <button type="submit" class="btn" [disabled]="form.invalid || busy()">Añadir aviso</button>
       </form>
       @if (error()) { <p class="error small" role="alert">{{ error() }}</p> }
@@ -53,7 +62,7 @@ import { formatPrice, formatWhen } from '../../core/format';
   styles: `
     li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .5rem 0; border-top: 1px solid var(--hair); }
     li:first-child { border-top: 0; padding-top: 0; }
-    form { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; padding-top: 1.1rem; border-top: 1px solid var(--hair); }
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: .9rem; align-items: end; padding-top: 1.1rem; border-top: 1px solid var(--hair); }
     .wide, form .btn { grid-column: 1 / -1; }
     form .btn { justify-self: start; }
   `,
@@ -78,15 +87,29 @@ export class AlertsPanelComponent implements OnInit {
   readonly rules = computed(() =>
     this.alerts().map((a) => {
       const s = this.series().find((x) => x.field.id === a.field_id);
-      return { ...a, name: s?.field.name ?? 'El precio', distance: this.distance(a, s?.last ?? null) };
+      return { ...a, name: s?.field.name ?? 'El precio', ...this.wording(a), distance: this.distance(a, s?.last ?? null) };
     }),
   );
 
   readonly form = this.fb.nonNullable.group({
     field_id: [null as number | null],
-    direction: ['below' as 'below' | 'above'],
-    threshold: [null as number | null, [Validators.required]],
+    condition: ['below' as Condition],
+    threshold: [null as number | null],
     cooldown_hours: [24, [Validators.required, Validators.min(0), Validators.max(8760)]],
+  });
+
+  private readonly value = toSignal(this.form.valueChanges, { initialValue: this.form.value });
+  readonly condition = computed(() => this.value().condition ?? 'below');
+
+  /** A qué precio saltaría lo que se está escribiendo, con los datos de ahora. */
+  readonly preview = computed(() => {
+    const { field_id, threshold } = this.value();
+    const s = this.series().find((x) => x.field.id === field_id) ?? this.series()[0];
+    if (this.condition() === 'minimum' && s?.min != null) return `Saltaría por debajo de ${this.fmt(s.min)}, el más bajo hasta ahora.`;
+    if (this.condition() === 'percent' && s?.last != null && threshold && threshold > 0 && threshold < 100) {
+      return `Ahora vale ${this.fmt(s.last)}: saltaría a ${this.fmt(s.last * (1 - threshold / 100))}.`;
+    }
+    return null;
   });
 
   constructor() {
@@ -101,10 +124,21 @@ export class AlertsPanelComponent implements OnInit {
     return formatPrice(v, this.separator(), this.currency());
   }
 
+  private wording(a: AlertRule): { verb: string; amount: string } {
+    if (a.kind === 'minimum') return { verb: 'marca un', amount: 'mínimo histórico' };
+    if (a.kind === 'percent') return { verb: 'baja un', amount: `${String(a.threshold).replace('.', this.separator())} %` };
+    return { verb: a.direction === 'below' ? 'baja de' : 'sube de', amount: this.fmt(a.threshold) };
+  }
+
   private distance(a: AlertRule, last: number | null): string {
-    if (last === null) return 'Vigilando';
-    const left = a.direction === 'below' ? last - a.threshold : a.threshold - last;
-    return left > 0 ? `Faltan ${this.fmt(left)}` : 'El precio ya ha cruzado el umbral';
+    if (a.trigger_price === null) return 'Empezará a contar con la próxima lectura';
+    const at = a.kind === 'fixed' ? '' : `Salta ${a.kind === 'percent' ? 'a' : 'por debajo de'} ${this.fmt(a.trigger_price)}`;
+    if (last === null) return at || 'Vigilando';
+    const left = a.direction === 'below' ? last - a.trigger_price : a.trigger_price - last;
+    // Un mínimo histórico salta por debajo: estar justo en él no es haberlo cruzado.
+    if (left < 0 || (left === 0 && a.kind !== 'minimum')) return 'El precio ya ha cruzado el umbral';
+    if (left === 0) return at;
+    return at ? `${at} · faltan ${this.fmt(left)}` : `Faltan ${this.fmt(left)}`;
   }
 
   async ngOnInit(): Promise<void> {
@@ -119,8 +153,13 @@ export class AlertsPanelComponent implements OnInit {
 
   async add(): Promise<void> {
     const v = this.form.getRawValue();
-    if (v.threshold === null || !Number.isFinite(v.threshold)) {
+    const minimum = v.condition === 'minimum';
+    if (!minimum && (v.threshold === null || !Number.isFinite(v.threshold))) {
       this.error.set('El umbral debe ser un número.');
+      return;
+    }
+    if (v.condition === 'percent' && (v.threshold! <= 0 || v.threshold! >= 100)) {
+      this.error.set('El porcentaje debe estar entre 0 y 100.');
       return;
     }
     this.busy.set(true);
@@ -129,8 +168,9 @@ export class AlertsPanelComponent implements OnInit {
       await firstValueFrom(this.api.createAlert({
         scrap_id: this.scrapId(),
         ...(v.field_id === null ? {} : { field_id: v.field_id }),
-        direction: v.direction,
-        threshold: v.threshold,
+        kind: v.condition === 'percent' || minimum ? (v.condition as AlertKind) : 'fixed',
+        direction: v.condition === 'above' ? 'above' : 'below',
+        threshold: minimum ? 0 : v.threshold!,
         cooldown_hours: v.cooldown_hours,
         enabled: true,
       }));

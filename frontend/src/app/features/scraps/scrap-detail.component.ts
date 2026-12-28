@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
@@ -163,6 +163,7 @@ export class ScrapDetailComponent implements OnInit, OnDestroy {
   readonly formatWhen = formatWhen;
   readonly siteName = siteName;
 
+  private readonly alertsPanel = viewChild(AlertsPanelComponent);
   private id = 0;
   private poll: ReturnType<typeof setInterval> | null = null;
 
@@ -229,6 +230,7 @@ export class ScrapDetailComponent implements OnInit, OnDestroy {
       } else if (action === 'purge') {
         await firstValueFrom(this.api.purgeScrap(this.id, this.purgeRuns()));
         await this.reload();
+        await this.alertsPanel()?.reload();
       }
     } catch {
       this.error.set(action === 'delete' ? 'No se pudo borrar el scrap.' : 'No se pudieron purgar los datos.');
@@ -258,6 +260,7 @@ export class ScrapDetailComponent implements OnInit, OnDestroy {
       if (!active || ticks > 120) {
         this.stopPolling();
         this.running.set(false);
+        await this.alertsPanel()?.reload(); // una lectura puede mover el precio al que salta un aviso
       }
     }, 2000);
   }
