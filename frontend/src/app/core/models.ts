@@ -21,6 +21,9 @@ export interface FieldDef {
   value_type: FieldValueType;
   is_item_key: boolean;
   is_price_of_interest: boolean;
+  /** Lecturas y avisos que se borrarían al quitarlo. Solo al recuperar un scrap. */
+  readings?: number;
+  alerts?: number;
 }
 
 export interface ScrapDef {

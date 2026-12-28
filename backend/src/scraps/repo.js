@@ -19,6 +19,15 @@ function loadScrap(db, id) {
   return row;
 }
 
+/** Lecturas y avisos de cada campo: lo que se borraría al quitarlo. */
+function withUsage(db, scrap) {
+  const usage = db.prepare(
+    `SELECT (SELECT COUNT(*) FROM item_values WHERE field_id = @id AND raw_text IS NOT NULL) AS readings,
+            (SELECT COUNT(*) FROM price_alerts WHERE field_id = @id) AS alerts`,
+  );
+  return { ...scrap, fields: scrap.fields.map((f) => ({ ...f, ...usage.get({ id: f.id }) })) };
+}
+
 function insertSteps(db, scrapId, steps) {
   const ins = db.prepare(
     'INSERT INTO scrap_steps (scrap_id, position, action, selector, max_pages) VALUES (?, ?, ?, ?, ?)',
@@ -117,4 +126,4 @@ function listScraps(db, userId) {
     .map((r) => ({ ...r, enabled: !!r.enabled }));
 }
 
-module.exports = { loadScrap, createScrap, updateScrap, listScraps };
+module.exports = { loadScrap, withUsage, createScrap, updateScrap, listScraps };

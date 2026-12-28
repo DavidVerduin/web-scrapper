@@ -8,11 +8,14 @@ import { CronCheck, SCHEDULE_PRESETS, SchedulePreset, checkCron, cronForPreset, 
 import { formatDate } from '../../core/format';
 import { ApiErrorBody, FieldDef, ScrapDef, StepDef, TestResult } from '../../core/models';
 import { ScrapsStore } from '../../core/scraps.store';
+import { ConfirmPanelComponent } from './confirm-panel.component';
+
+const LIST = new Intl.ListFormat('es');
 
 /** Alta y edición de un scrap: URL, cron, pasos de navegación y campos. */
 @Component({
   selector: 'app-scrap-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, ConfirmPanelComponent],
   template: `
     <header class="page-head">
       <div><h1>{{ editId() ? 'Editar scrap' : 'Nuevo scrap' }}</h1></div>
@@ -150,10 +153,20 @@ import { ScrapsStore } from '../../core/scraps.store';
             @for (e of errors(); track e.field) { <li><code>{{ e.field }}</code>: {{ e.message }}</li> }
           </ul>
         }
-        <div class="actions">
-          <button type="submit" class="btn primary" [disabled]="busy()">Guardar</button>
-          <button type="button" class="btn" (click)="test()" [disabled]="busy()">{{ busy() ? 'Un momento…' : 'Probar sin guardar' }}</button>
-        </div>
+        @if (lost().length) {
+          <app-confirm-panel
+            [title]="lossTitle()"
+            [detail]="lossDetail()"
+            confirmLabel="Sí, quitar y guardar"
+            [cancelLabel]="lost().length === 1 ? 'No, recuperarlo' : 'No, recuperarlos'"
+            (confirmed)="save(lost())"
+            (cancelled)="restoreLost()" />
+        } @else {
+          <div class="actions">
+            <button type="submit" class="btn primary" [disabled]="busy()">Guardar</button>
+            <button type="button" class="btn" (click)="test()" [disabled]="busy()">{{ busy() ? 'Un momento…' : 'Probar sin guardar' }}</button>
+          </div>
+        }
       </div>
     </form>
   `,
@@ -179,6 +192,8 @@ export class ScrapFormComponent implements OnInit {
   readonly busy = signal(false);
   readonly errors = signal<{ field: string; message: string }[]>([]);
   readonly testResult = signal<TestResult | null>(null);
+  /** Campos quitados que tienen datos: no se guarda hasta que se confirme. */
+  readonly lost = signal<FieldDef[]>([]);
   readonly scheduleStatus = signal<CronCheck>({ ok: true, nextRun: null });
 
   readonly presets = SCHEDULE_PRESETS;
@@ -302,6 +317,38 @@ export class ScrapFormComponent implements OnInit {
     }));
   }
 
+  lossTitle(): string {
+    return `¿Quitar ${LIST.format(this.lost().map((f) => f.name))}?`;
+  }
+
+  lossDetail(): string {
+    const readings = this.lost().reduce((n, f) => n + (f.readings ?? 0), 0);
+    const alerts = this.lost().reduce((n, f) => n + (f.alerts ?? 0), 0);
+    const parts = [
+      readings ? `${readings} ${readings === 1 ? 'lectura' : 'lecturas'}` : '',
+      alerts ? `${alerts} ${alerts === 1 ? 'aviso' : 'avisos'}` : '',
+    ].filter(Boolean);
+    return `Al guardar se ${readings + alerts === 1 ? 'borra' : 'borran'} ${LIST.format(parts)}. No se puede deshacer.`;
+  }
+
+  /** Devuelve al formulario los campos que se iban a quitar. */
+  restoreLost(): void {
+    this.lost().forEach((f) => this.addField(f));
+    this.lost.set([]);
+  }
+
+  /**
+   * Campos con datos que se borrarían al guardar. Se pregunta al servidor en ese
+   * momento: puede haber lecturas nuevas desde que se abrió el formulario.
+   */
+  private async findLost(id: number, fields: FieldDef[]): Promise<FieldDef[]> {
+    const { scrap } = await firstValueFrom(this.api.getScrap(id));
+    const ids = new Set(fields.map((f) => f.id));
+    // Un campo nuevo con el nombre de uno quitado se queda con sus datos.
+    const names = new Set(fields.filter((f) => !f.id).map((f) => f.name.trim()));
+    return scrap.fields.filter((f) => !ids.has(f.id) && !names.has(f.name) && (f.readings || f.alerts));
+  }
+
   sampleKeys(t: TestResult): string[] {
     return Object.keys(t.sample[0]?.values ?? {});
   }
@@ -340,8 +387,10 @@ export class ScrapFormComponent implements OnInit {
     }
   }
 
-  async save(): Promise<void> {
+  /** `confirmed`: campos con datos que se ha aceptado quitar. */
+  async save(confirmed: FieldDef[] = []): Promise<void> {
     this.errors.set([]);
+    this.lost.set([]);
     if (this.form.invalid) {
       this.errors.set([{ field: 'formulario', message: 'Revise los campos marcados.' }]);
       return;
@@ -364,6 +413,13 @@ export class ScrapFormComponent implements OnInit {
     try {
       const body = this.toDefinition();
       const id = this.editId();
+      if (id !== null) {
+        const lost = await this.findLost(id, body.fields);
+        if (lost.some((f) => !confirmed.some((c) => c.id === f.id))) {
+          this.lost.set(lost);
+          return;
+        }
+      }
       const res = id === null
         ? await firstValueFrom(this.api.createScrap(body))
         : await firstValueFrom(this.api.updateScrap(id, body));

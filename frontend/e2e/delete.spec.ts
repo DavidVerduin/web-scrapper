@@ -20,3 +20,25 @@ test('cancelar no borra y confirmar borra el scrap', async ({ page, request }) =
   expect((await request.get(`/api/scraps/${id}`)).status()).toBe(404);
   expect(ADMIN.username).toBeTruthy();
 });
+
+test('quitar un campo con avisos pide confirmación y se puede deshacer', async ({ page, request }) => {
+  const id = await seedScrap(request, 'Para quitar un campo E2E');
+  expect((await request.post('/api/alerts', { data: { scrap_id: id, direction: 'below', threshold: 10 } })).status()).toBe(201);
+  const fields = async () => (await (await request.get(`/api/scraps/${id}`)).json()).scrap.fields.map((f: { name: string }) => f.name);
+  const save = page.getByRole('button', { name: 'Guardar', exact: true });
+  await loginThroughUi(page);
+  await page.goto(`/scraps/${id}/edit`);
+
+  await page.getByRole('group', { name: 'Campo 2' }).getByRole('button', { name: 'Quitar' }).click();
+  await save.click();
+  await expect(page.getByRole('alertdialog')).toContainText('1 aviso');
+  expect(await fields()).toEqual(['sku', 'precio']);
+  await page.getByTestId('cancel').click();
+  await expect(page.getByRole('group', { name: 'Campo 2' }).getByLabel('Nombre')).toHaveValue('precio');
+
+  await page.getByRole('group', { name: 'Campo 2' }).getByRole('button', { name: 'Quitar' }).click();
+  await save.click();
+  await page.getByTestId('confirm').click();
+  await expect(page).toHaveURL(new RegExp(`/scraps/${id}$`));
+  expect(await fields()).toEqual(['sku']);
+});

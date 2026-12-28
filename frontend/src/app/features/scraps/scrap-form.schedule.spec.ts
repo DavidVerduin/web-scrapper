@@ -193,6 +193,7 @@ describe('ScrapFormComponent: programación', () => {
     it('guardar sin tocar la programación conserva el cron guardado', async () => {
       api.getScrap.mockReturnValueOnce(of({ scrap: savedScrap('0,30 8-20 * * *') }) as never);
       await mount('5');
+      api.getScrap.mockReturnValueOnce(of({ scrap: savedScrap('0,30 8-20 * * *') }) as never);
       await component.save();
       expect(api.updateScrap).toHaveBeenCalledWith(5, expect.objectContaining({ cron_expression: '0,30 8-20 * * *' }));
     });

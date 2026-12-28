@@ -9,7 +9,7 @@ import { Component, input, output } from '@angular/core';
       <p class="small muted">{{ detail() }}</p>
       <ng-content />
       <div class="actions">
-        <button type="button" class="btn" data-testid="cancel" (click)="cancelled.emit()">Cancelar</button>
+        <button type="button" class="btn" data-testid="cancel" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
         <button type="button" class="btn solid" data-testid="confirm" (click)="confirmed.emit()">{{ confirmLabel() }}</button>
       </div>
     </div>
@@ -23,6 +23,7 @@ export class ConfirmPanelComponent {
   readonly title = input.required<string>();
   readonly detail = input<string>('Esta acción no se puede deshacer.');
   readonly confirmLabel = input<string>('Confirmar');
+  readonly cancelLabel = input<string>('Cancelar');
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
 }
