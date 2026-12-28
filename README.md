@@ -106,6 +106,7 @@ histórico ni en el resumen. Motivos habituales:
 | `fetch failed`, mensajes de tiempo agotado | Error de red o de conexión, también por la salida VPN. | Comprobar la conexión con `scripts/smoke.sh` y reintentar. |
 | `ningún selector devolvió resultados …` | Ninguna página leída coincide con los selectores de los campos. La ejecución ya lo ha intentado dos veces, con un minuto de espera, por si el sitio respondió sin contenido. El mensaje indica cuánto se ha leído: si es mucho menos de lo habitual, falló el sitio y no los selectores. | Si se repite, revisar los selectores con «Probar sin guardar». |
 | `la página … pasa de 15 MB` | La página, ya descomprimida, supera el tamaño máximo que se analiza. | Usar una página más ligera del mismo sitio. |
+| `la página … necesita demasiada memoria para analizarse`, `la página … ha tardado demasiado en analizarse` | Cada página se analiza aparte, con un máximo de 512 MB y 30 segundos, para que una muy pesada no pare el servicio. | Usar una página más ligera del mismo sitio. |
 
 Los mensajes de error sólo incluyen origen y ruta de la página, nunca cookies,
 cabeceras ni parámetros de la URL.

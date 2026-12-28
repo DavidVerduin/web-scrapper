@@ -4,6 +4,7 @@ Un bloque por cambio. A partir del flujo nuevo, cada entrada enlaza su PR y sus 
 
 | Fecha | Tarea | Cambio | PR / commit | Tokens |
 |---|---|---|---|---|
+| 2026-12-28 | #12 | Las páginas se analizan en un hilo aparte con límite de memoria y de tiempo: una muy pesada hace fallar su ejecución, no el servicio | rama `fix/12-analisis-aislado` | — |
 | 2026-12-28 | — | Análisis de mejoras y de rendimiento: ver «Mejoras pendientes» | rama `docs/mejoras-y-rendimiento` | — |
 | 2026-12-28 | #9 | Si una ejecución no encuentra nada se guarda la página leída, que se puede descargar desde el detalle del scrap | rama `feat/9-pagina-fallida` | — |
 | 2026-12-28 | #7 | Los avisos que no se pudieron enviar se reintentan 24 horas, un texto con varios números ya no se guarda como precio, los errores no muestran los parámetros de la URL y una ejecución cortada por un reinicio se cierra como error | rama `fix/7-fiabilidad` | — |
