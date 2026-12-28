@@ -8,9 +8,12 @@ const undici = require('undici');
  *
  * Nota: el `fetch` global de Node no respeta HTTP_PROXY; por eso se usa
  * undici con un ProxyAgent explícito.
+ *
+ * `lookup` sólo se usa sin proxy: decide a qué IP se conecta (ver net/guard.js).
  */
-function createFetcher({ proxyUrl = null, userAgent, timeoutMs = 30000 } = {}) {
-  const dispatcher = proxyUrl ? new undici.ProxyAgent(proxyUrl) : undefined;
+function createFetcher({ proxyUrl = null, userAgent, timeoutMs = 30000, lookup = null } = {}) {
+  const direct = lookup ? new undici.Agent({ connect: { lookup } }) : undefined;
+  const dispatcher = proxyUrl ? new undici.ProxyAgent(proxyUrl) : direct;
 
   return async function fetcher(url, init = {}) {
     const headers = { 'user-agent': userAgent, ...(init.headers || {}) };

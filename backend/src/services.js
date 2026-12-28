@@ -7,7 +7,7 @@ const { ensureAdmin } = require('./auth/bootstrap');
 const { createSessionStore } = require('./auth/sessions');
 const { createLoginRateLimiter } = require('./auth/ratelimit');
 const { createFetcher } = require('./net/fetcher');
-const { createGuardedFetcher } = require('./net/guard');
+const { createGuardedFetcher, proxyResolver, publicLookup } = require('./net/guard');
 const { createDeniedFallbackFetcher } = require('./net/denied');
 const { createRunCoordinator } = require('./engine/runner');
 const { createScheduler } = require('./scheduler');
@@ -21,7 +21,7 @@ const { createRetention, startRetentionJob } = require('./retention');
  */
 function buildServices(config, log = createLogger({ level: config.logLevel })) {
   const db = openDatabase(path.join(config.dataDir, 'web-scrapper-manager.db'));
-  ensureAdmin(db, config.admin, log);
+  ensureAdmin(db, config.admin, log, { passwordFile: path.join(config.dataDir, 'admin-password') });
 
   const fetchDirect = createFetcher({ userAgent: config.userAgent, timeoutMs: config.requestTimeoutMs });
   const fetchProxied = createFetcher({
@@ -42,7 +42,9 @@ function buildServices(config, log = createLogger({ level: config.logLevel })) {
   if (!telegram) log.warn('[telegram] TELEGRAM_BOT_TOKEN no configurado: los avisos se registran pero no se envían');
 
   // Los scraps sólo pueden leer destinos públicos (protección SSRF, ver net/guard.js).
-  let scrapeFetcher = createGuardedFetcher(fetchProxied);
+  let scrapeFetcher = config.httpProxy
+    ? createGuardedFetcher(fetchProxied, { resolve: proxyResolver(config.httpProxy) })
+    : createGuardedFetcher(createFetcher({ userAgent: config.userAgent, timeoutMs: config.requestTimeoutMs, lookup: publicLookup }));
   if (config.scraperAllowPrivate) {
     log.warn('[seguridad] SCRAPER_ALLOW_PRIVATE_TARGETS=1: los scraps pueden leer redes privadas (sólo pruebas)');
     scrapeFetcher = fetchProxied;

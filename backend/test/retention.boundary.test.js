@@ -14,7 +14,7 @@ const RETENTION_DAYS = 90;
 
 function setup(capturedList) {
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
   const scrapId = db.prepare(
     `INSERT INTO scraps (user_id, name, start_url, cron_expression, enabled, retention_days, request_delay_ms, price_decimal_separator, created_at, updated_at)
      VALUES (1, 's', 'https://example.com', '*/5 * * * *', 1, ?, 0, ',', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,

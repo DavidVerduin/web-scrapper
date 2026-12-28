@@ -24,7 +24,7 @@ function setupAlerts({ withToken = true, botStatus = 200, nowMs = Date.parse('20
   let t = nowMs;
   const now = () => new Date(t);
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
 
   const sent = [];
   const bot = async (url, init) => {

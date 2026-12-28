@@ -26,5 +26,5 @@ test('arranca sin configuración: sin dependencias de otros proyectos ni redes e
 test('el override de VPN usa el proxy de gluetun y una red externa con nombre fijo', () => {
   assert.match(vpn, /HTTP_PROXY=http:\/\/.*@gluetun:8888/);
   assert.match(vpn, /external: true/);
-  assert.match(vpn, /name: \$\{VPN_NETWORK:-media-server_default\}/);
+  assert.match(vpn, /name: \$\{VPN_NETWORK:-media-salida\}/);
 });

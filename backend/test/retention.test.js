@@ -12,7 +12,7 @@ const NOW = Date.parse('2026-06-01T03:15:00.000Z');
 /** Base con un scrap habilitado (o no) y items a fechas controladas. */
 function setup({ enabled = 1, retentionDays = 90, captured = [] } = {}) {
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
   const scrapId = db.prepare(
     `INSERT INTO scraps (user_id, name, start_url, cron_expression, enabled, retention_days, request_delay_ms, price_decimal_separator, created_at, updated_at)
      VALUES (1, 's', 'https://example.com', '*/5 * * * *', ?, ?, 0, ',', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,

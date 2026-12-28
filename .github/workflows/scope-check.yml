@@ -1,5 +1,6 @@
 name: scope-check
 on: {pull_request: {types: [opened, edited, synchronize]}}
+permissions: {contents: read}
 jobs:
   scope:
     uses: DavidVerduin/ecosystem-workflows/.github/workflows/scope-check.yml@main

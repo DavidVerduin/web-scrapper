@@ -16,6 +16,12 @@ services:
       - LOG_LEVEL=info
       - SCRAPER_BROWSER_FALLBACK=${SCRAPER_BROWSER_FALLBACK:-1}
       - SCRAPER_BROWSER_USER_AGENT=${SCRAPER_BROWSER_USER_AGENT:-}
-    ports: ["4100:4100"]
+    ports: ["0.0.0.0:4100:4100"] # solo IPv4: en IPv6 no hay router que lo tape
     volumes: ["./data:/data"]
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 200

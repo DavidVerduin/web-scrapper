@@ -32,7 +32,7 @@ test('/api/health sigue siendo público', async () => {
 test('login con credenciales incorrectas responde 401', async () => {
   const res = await post('/api/auth/login', { username: 'admin', password: 'mal' });
   assert.equal(res.status, 401);
-  const res2 = await post('/api/auth/login', { username: 'nadie', password: 'x' });
+  const res2 = await post('/api/auth/login', { username: 'nadie', password: 'clave-de-prueba' });
   assert.equal(res2.status, 401);
 });
 

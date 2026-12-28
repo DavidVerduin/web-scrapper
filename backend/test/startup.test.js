@@ -11,7 +11,7 @@ const { silentLog } = require('./helpers');
 
 function setup(extraEnv = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wsm-startup-'));
-  const services = buildServices(loadConfig({ DATA_DIR: dir, ADMIN_PASSWORD: 'x', ...extraEnv }), silentLog);
+  const services = buildServices(loadConfig({ DATA_DIR: dir, ADMIN_PASSWORD: 'clave-de-prueba', ...extraEnv }), silentLog);
   const cleanup = () => {
     services.scheduler.stop();
     services.db.close();

@@ -22,7 +22,7 @@ before(async () => {
   site = await startSite({ ...catalogRoutes(), ...indexRoutes() });
   fetcher = createFetcher({ userAgent: 'test', timeoutMs: 2000 });
   db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
   userId = 1;
 });
 after(async () => {

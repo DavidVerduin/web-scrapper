@@ -10,6 +10,25 @@ const { createAlertsRouter, createTelegramRouter } = require('./alerts/routes');
 const { createRetention } = require('./retention');
 const { createRunCoordinator } = require('./engine/runner');
 
+// Angular pone los estilos de cada componente en la página; el código, siempre en ficheros propios.
+const HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+/** Otra web (o la de otro puerto de este servidor) no puede escribir con la sesión de quien la visita. */
+function sameOrigin(req) {
+  const { origin } = req.headers;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
 const VERSION = require('../package.json').version;
 
 /**
@@ -29,6 +48,11 @@ const VERSION = require('../package.json').version;
 function createApp({ db, auth, fetchDirect, fetchProxied, scrapeFetcher, coordinator, sleep, log = console, hooks = {}, telegram = null, tokenConfigured = false, staticDir = null } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.set(HEADERS);
+    if (!['GET', 'HEAD'].includes(req.method) && !sameOrigin(req)) return res.status(403).json({ error: 'origen no permitido' });
+    return next();
+  });
   app.use(express.json({ limit: '256kb' }));
 
   // Públicas: estado del servicio y autenticación.
