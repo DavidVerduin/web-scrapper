@@ -25,6 +25,7 @@ Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md`
 | De cada página se guarda lo leído, no el documento (#12) | El gasto de memoria no crece con el número de páginas del recorrido. |
 | Una línea por campo de precio en un único eje, con un color fijo por campo (#14) | Se comparan de un vistazo y ocultar una no cambia el color de las demás. Los colores están comprobados para daltonismo y contraste. |
 | El umbral de un aviso solo se dibuja si está cerca de los precios (#14) | Uno lejano obligaría a ampliar la escala y aplanaría las líneas. |
+| Los avisos por porcentaje y por mínimo se comparan con el precio que había al crearlos o con el último avisado, no con la lectura anterior (#16) | Una bajada lenta, o una que llega dentro del margen entre avisos, también acaba avisando. |
 | Un único reintento, al minuto, si no hay ningún resultado (#5) | Hay sitios que a veces responden 200 sin el contenido. |
 | Con más de un número en el texto no hay precio (#7) | Mejor un hueco con el texto original que un precio inventado. |
 | Avisos pendientes en BD, reintento cada 10 min durante 24 h (#7) | Telegram sale por la VPN: si cae, el aviso no se pierde aunque se reinicie el servicio. |

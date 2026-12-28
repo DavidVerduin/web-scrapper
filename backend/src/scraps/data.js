@@ -43,6 +43,11 @@ function priceStats(db, scrapId, fieldId, lastRun) {
   return { last, min: hist.min, max: hist.max, observations: hist.n };
 }
 
+/** Último y mínimo de un campo, para los avisos. */
+function fieldPrices(db, scrapId, fieldId) {
+  return priceStats(db, scrapId, fieldId, lastOkRun(db, scrapId));
+}
+
 function buildSummary(db, scrap) {
   const field = pickPriceField(scrap);
   const base = {
@@ -123,4 +128,4 @@ function buildRawRows(db, scrap, limit = 500) {
   });
 }
 
-module.exports = { buildSummary, buildSeries, buildCardPrice, buildRawRows, pickPriceField };
+module.exports = { fieldPrices, buildSummary, buildSeries, buildCardPrice, buildRawRows, pickPriceField };

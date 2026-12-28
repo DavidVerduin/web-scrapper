@@ -181,6 +181,8 @@ Requiere el token del bot y un chat de prueba (tu usuario, con `/start` enviado 
 | T6 | Con el aviso ya disparado, sube el precio por encima del umbral (o cambia el umbral) y vuelve a bajar tras una ejecución. Con cooldown de 0 horas. | Vuelve a avisar: un cruce nuevo. | |
 | T7 | Pon un chat_id incorrecto y prueba el aviso. | No se envía; en el historial del aviso aparece el error (`notify_error`). La ejecución sigue en `ok`. | |
 | T8 | Borra el aviso. | Desaparece de la lista y no vuelve a avisar. | |
+| T9 | Crea un aviso "baja un porcentaje" y mira la vista previa antes de guardarlo. | Dice cuánto vale ahora y a qué precio saltaría. Ya creado, ese precio sale también en la lista y como línea en el gráfico. | |
+| T10 | Crea un aviso "marca un mínimo histórico" y ejecuta sin que cambie el precio. | No llega ningún mensaje. Llegará cuando el precio sea más bajo que todos los guardados. | |
 
 ### 4.7 Programación (cron)
 

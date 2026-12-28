@@ -30,10 +30,11 @@ Descartado:
 
 | Función | Tamaño |
 |---|---|
-| Avisar por bajada en porcentaje o por mínimo histórico, además del umbral fijo | Pequeño |
-| Segundo canal de aviso que no dependa de la VPN | Pequeño |
 | Distinguir «sin disponibilidad» de «error» | Medio |
 | Comparar la misma búsqueda en varias webs o fechas | Medio |
 | Leer datos estructurados de la página (JSON-LD) | Medio |
 | Elegir el dato pinchando sobre la página | Grande |
 | Navegador real para webs que lo exijan (T11) | Grande |
+
+Descartado:
+- **Segundo canal de aviso, además de Telegram.** No compensa: si la VPN o Telegram fallan, los avisos ya se reintentan durante 24 horas.

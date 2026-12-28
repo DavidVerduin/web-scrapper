@@ -11,7 +11,7 @@ const series = (id: number, name: string, values: number[], last: number | null 
   points: values.map((value, i) => ({ runId: i + 1, startedAt: `2026-12-2${i}T09:00:00Z`, value, points: 1 })),
 });
 const rule = (field_id: number, threshold: number, enabled = true): AlertRule =>
-  ({ id: threshold, scrap_id: 1, field_id, direction: 'below', threshold, enabled, cooldown_hours: 24, last_triggered_at: null });
+  ({ id: threshold, scrap_id: 1, field_id, kind: 'fixed', direction: 'below', threshold, trigger_price: threshold, enabled, cooldown_hours: 24, last_triggered_at: null });
 
 describe('PriceBoardComponent', () => {
   let fixture: ComponentFixture<PriceBoardComponent>;
@@ -55,6 +55,13 @@ describe('PriceBoardComponent', () => {
     expect(texts('.limit-label')).toEqual([]);
     set({ alerts: [rule(6, 10)] });
     expect(texts('.limit-label'), 'un umbral lejano aplastaría las líneas').toEqual([]);
+  });
+
+  it('las etiquetas de dos avisos muy próximos no se pisan', () => {
+    set({ alerts: [rule(6, 3250), { ...rule(6, 5), kind: 'percent', trigger_price: 3245 }, { ...rule(6, 7), kind: 'percent', trigger_price: null }] });
+    const ys = [...el().querySelectorAll('.limit-label')].map((t) => Number(t.getAttribute('y')));
+    expect(ys.length).toBe(2);
+    expect(ys[1] - ys[0]).toBeGreaterThanOrEqual(16);
   });
 
   it('un campo que no apareció en la última lectura lo dice, sin inventar un precio', () => {

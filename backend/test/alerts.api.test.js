@@ -72,6 +72,34 @@ test('validación de avisos: dirección, umbral y cooldown inválidos → 400 co
   }
 });
 
+test('avisos por porcentaje y por mínimo: parten de los precios guardados y dicen a cuánto saltan', async () => {
+  const field = app.db.prepare("SELECT id FROM scrap_fields WHERE scrap_id = ? AND name = 'precio'").get(scrapId).id;
+  const create = async (body) => {
+    const res = await api('/alerts', { method: 'POST', body: { scrap_id: scrapId, ...body } });
+    return { status: res.status, ...(await res.json()) };
+  };
+  assert.equal((await create({ kind: 'percent', threshold: 5 })).alert.trigger_price, null, 'sin lecturas aún no se sabe');
+
+  for (const [day, price] of [[1, 3000], [2, 3278]]) {
+    const at = `2026-01-0${day}T10:00:00Z`;
+    const run = app.db.prepare("INSERT INTO scrap_runs (scrap_id, status, trigger, started_at, finished_at, items_count) VALUES (?, 'ok', 'cron', ?, ?, 1)").run(scrapId, at, at).lastInsertRowid;
+    const item = app.db.prepare("INSERT INTO scraped_items (run_id, scrap_id, source_url, captured_at) VALUES (?, ?, 'https://example.com', ?)").run(run, scrapId, at).lastInsertRowid;
+    app.db.prepare("INSERT INTO item_values (item_id, field_id, raw_text, numeric_value) VALUES (?, ?, 'x', ?)").run(item, field, price);
+  }
+  const percent = (await create({ kind: 'percent', threshold: 5 })).alert;
+  assert.deepEqual([percent.kind, percent.direction, percent.threshold, percent.trigger_price], ['percent', 'below', 5, 3114.1]);
+  const minimum = (await create({ kind: 'minimum' })).alert;
+  assert.deepEqual([minimum.kind, minimum.trigger_price], ['minimum', 3000]);
+  assert.equal((await create({ direction: 'below', threshold: 1900 })).alert.trigger_price, 1900);
+
+  const put = await (await api(`/alerts/${percent.id}`, { method: 'PUT', body: { threshold: 10 } })).json();
+  assert.deepEqual([put.alert.kind, put.alert.trigger_price], ['percent', 2950.2], 'editar no cambia el tipo');
+
+  for (const bad of [{ kind: 'percent', threshold: 0 }, { kind: 'percent', threshold: 100 }, { kind: 'percent' }, { kind: 'otro', direction: 'below', threshold: 1 }]) {
+    assert.equal((await create(bad)).status, 400, JSON.stringify(bad));
+  }
+});
+
 test('no se pueden crear avisos sobre un scrap de otra cuenta (404)', async () => {
   const res = await api('/alerts', { method: 'POST', body: { scrap_id: otherScrapId, direction: 'below', threshold: 1 } });
   assert.equal(res.status, 404);

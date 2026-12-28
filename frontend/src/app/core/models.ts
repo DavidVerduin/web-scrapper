@@ -126,11 +126,15 @@ export interface TestResult {
 }
 
 export type AlertDirection = 'below' | 'above';
+/** Precio fijo, bajada en porcentaje o mínimo histórico. */
+export type AlertKind = 'fixed' | 'percent' | 'minimum';
 
 export interface AlertInput {
   /** Campo vigilado; sin él, el precio de interés del scrap. */
   field_id?: number;
+  kind: AlertKind;
   direction: AlertDirection;
+  /** Precio (fixed) o porcentaje (percent); en minimum no se usa. */
   threshold: number;
   cooldown_hours: number;
   enabled: boolean;
@@ -141,6 +145,8 @@ export interface AlertRule extends AlertInput {
   scrap_id: number;
   field_id: number;
   last_triggered_at: string | null;
+  /** Precio al que saltaría ahora; null si aún no hay ninguno con el que comparar. */
+  trigger_price: number | null;
 }
 
 export interface TelegramSettings {

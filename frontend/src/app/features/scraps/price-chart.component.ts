@@ -52,7 +52,9 @@ const CHAR = 7; // ancho aproximado de un carácter a 12 px
           }
           @for (t of limits(); track $index) {
             <line class="limit" [attr.x1]="left()" [attr.x2]="right()" [attr.y1]="t.y" [attr.y2]="t.y" />
-            <text class="limit-label" [attr.x]="left() + 4" [attr.y]="t.below ? t.y + 16 : t.y - 7">{{ t.label }}</text>
+          }
+          @for (t of limits(); track $index) {
+            <text class="limit-label" [attr.x]="left() + 4" [attr.y]="t.labelY">{{ t.label }}</text>
           }
           @if (current(); as r) {
             <line class="cursor" [attr.x1]="r.x" [attr.x2]="r.x" [attr.y1]="TOP" [attr.y2]="height() - BOTTOM" />
@@ -191,7 +193,12 @@ export class PriceChartComponent {
 
   readonly limits = computed(() => {
     const { lo, hi } = this.scale();
-    return this.thresholds().filter((t) => t.value >= lo && t.value <= hi).map((t) => ({ ...t, y: this.y(t.value) }));
+    const limits = this.thresholds()
+      .filter((t) => t.value >= lo && t.value <= hi)
+      .map((t) => ({ ...t, y: this.y(t.value), labelY: this.y(t.value) + (t.below ? 16 : -7) }))
+      .sort((a, b) => a.labelY - b.labelY);
+    spread(limits, 'labelY');
+    return limits;
   });
 
   readonly paths = computed(() =>
@@ -206,7 +213,7 @@ export class PriceChartComponent {
   readonly endLabels = computed(() => {
     if (!this.named()) return [];
     const labels = this.paths().map((p) => ({ id: p.id, name: short(p.name), y: p.y })).sort((a, b) => a.y - b.y);
-    for (let i = 1; i < labels.length; i += 1) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 16);
+    spread(labels, 'y');
     const over = labels.length ? labels[labels.length - 1].y - (this.height() - BOTTOM) : 0;
     return over > 0 ? labels.map((l) => ({ ...l, y: l.y - over })) : labels;
   });
@@ -244,6 +251,11 @@ export class PriceChartComponent {
     else return;
     ev.preventDefault();
   }
+}
+
+/** Baja las etiquetas, ya ordenadas, lo justo para que no se pisen. */
+function spread<K extends string>(labels: Record<K, number>[], key: K): void {
+  for (let i = 1; i < labels.length; i += 1) labels[i][key] = Math.max(labels[i][key], labels[i - 1][key] + 16) as Record<K, number>[K];
 }
 
 function short(name: string): string {
