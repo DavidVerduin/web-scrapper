@@ -18,12 +18,11 @@ El primer intento y la espera solo ocurren en la primera ejecución tras arranca
 
 | Mejora | Ganancia medida | Coste o riesgo |
 |---|---|---|
-| Vaciar los `<script>` y `<style>` antes de analizar | De 1,8 a 1,2 s | Bajo. Deja de poder leerse un dato que esté dentro de un script |
 | Analizar con `htmlparser2` | De 1,8 a 0,5 s, y de 146 a 109 MB | No añade el `<tbody>` que falta en las tablas: rompería selectores copiados del navegador. Solo como opción de cada scrap |
 | Recordar entre reinicios qué sitios piden el perfil de navegador | 1,8 s, solo en la primera ejecución | Bajo |
-| Analizar en un hilo aparte | No acorta la lectura, pero la aplicación deja de pararse mientras tanto | Medio |
 
-Descartado, porque no ayuda en este caso:
+Descartado:
+- **Vaciar los `<script>` y `<style>` antes de analizar.** Bajaría de 1,8 a 1,2 s, pero dejaría de poder leerse un dato que esté dentro de un script.
 - **Cortar la descarga al encontrar los precios.** Llegan casi al final: se ahorrarían unas centésimas.
 - **No descargar si la página no ha cambiado.** El sitio no lo permite (`no-store`, sin `ETag`).
 

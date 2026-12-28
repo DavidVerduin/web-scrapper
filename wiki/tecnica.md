@@ -21,6 +21,8 @@ Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md`
 | Token del bot en `.env`, no en BD | Secretos fuera de datos y de git. |
 | `TZ` definida en el compose (T18) | Los crons corren en hora local. |
 | Máximo de 15 MB por página (#5) | Frenar páginas desmedidas sin dejar fuera las reales, que pasan de 6 MB. |
+| Las páginas se analizan en un hilo aparte, de una en una, con tope de 512 MB y 30 s (#12) | El documento ocupa muchas veces lo que pesa la página. Una muy densa, o un recorrido de varias grandes, agotaba la memoria y tumbaba el servicio; ahora solo falla esa ejecución. |
+| De cada página se guarda lo leído, no el documento (#12) | El gasto de memoria no crece con el número de páginas del recorrido. |
 | Un único reintento, al minuto, si no hay ningún resultado (#5) | Hay sitios que a veces responden 200 sin el contenido. |
 | Con más de un número en el texto no hay precio (#7) | Mejor un hueco con el texto original que un precio inventado. |
 | Avisos pendientes en BD, reintento cada 10 min durante 24 h (#7) | Telegram sale por la VPN: si cae, el aviso no se pierde aunque se reinicie el servicio. |

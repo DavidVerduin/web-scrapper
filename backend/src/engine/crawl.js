@@ -1,11 +1,11 @@
 'use strict';
 
-const cheerio = require('cheerio');
-const { parseNumber } = require('./price');
+const { createAnalyzer, AnalysisLimitError } = require('./analyzer');
 const { identifyBlocker } = require('../net/denied');
 
 const MAX_PAGES_TOTAL = 500;
 const MAX_PAGE_BYTES = 15 * 1024 * 1024; // hay páginas reales de más de 6 MB (#5)
+const defaultAnalyzer = createAnalyzer();
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 class ScrapeError extends Error {
@@ -36,20 +36,6 @@ async function readPage(res, url) {
   return text + decoder.decode();
 }
 
-/** Resuelve un href contra la URL base. Sólo admite http(s); quita el #fragmento. */
-function absolutize(href, base) {
-  if (!href || !href.trim()) return null;
-  let u;
-  try {
-    u = new URL(href.trim(), base);
-  } catch {
-    return null;
-  }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-  u.hash = '';
-  return u.toString();
-}
-
 /** Origen y ruta de una URL, sin query ni fragmento. */
 function safePath(url) {
   try {
@@ -58,22 +44,6 @@ function safePath(url) {
   } catch {
     return '(URL no válida)';
   }
-}
-
-function cleanText(s) {
-  return String(s ?? '').replace(/\s+/g, ' ').trim();
-}
-
-/** Lee el valor de un elemento según el atributo del campo y su tipo. */
-function readValue(field, $, el, separator) {
-  const raw = field.attribute === 'textContent'
-    ? cleanText($(el).text())
-    : cleanText($(el).attr(field.attribute));
-  let numeric = null;
-  if (field.value_type === 'price' || field.value_type === 'number') {
-    numeric = parseNumber(raw, separator);
-  }
-  return { raw: raw === '' ? null : raw, numeric };
 }
 
 /**
@@ -90,10 +60,13 @@ function readValue(field, $, el, separator) {
  * Si ningún campo coincide en todo el recorrido, es un error (selector sin
  * resultados), no un éxito vacío.
  *
- * Opciones: fetcher (url -> Response), sleep, maxPagesTotal, now.
+ * De cada página sólo se conserva lo leído, nunca el documento (ver engine/document.js).
+ *
+ * Opciones: fetcher (url -> Response), sleep, maxPagesTotal, now, analyze (engine/analyzer.js).
  */
-async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal = MAX_PAGES_TOTAL, now = () => new Date() }) {
-  const documents = new Map(); // url -> cheerio root
+async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal = MAX_PAGES_TOTAL, now = () => new Date(), analyze = defaultAnalyzer.analyze }) {
+  const separator = scrap.price_decimal_separator;
+  const documents = new Map(); // url -> lo leído en esa página
   let requests = 0;
   let bytesRead = 0;
   let lastHtml = '';
@@ -120,35 +93,30 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
     const html = await readPage(res, url);
     bytesRead += Buffer.byteLength(html);
     lastHtml = html;
-    const $ = cheerio.load(html);
-    documents.set(url, $);
-    return $;
+    const page = await analyze({ html, url, steps: scrap.steps, fields: scrap.fields, separator }).catch((err) => {
+      throw err instanceof AnalysisLimitError ? new ScrapeError(`la página ${safePath(url)} ${err.message}`) : err;
+    });
+    documents.set(url, page);
+    return page;
   };
 
   // Recorrido de navegación.
   let pages = [scrap.start_url];
-  for (const step of scrap.steps) {
+  for (const [i, step] of scrap.steps.entries()) {
     const next = [];
     if (step.action === 'follow') {
       for (const pageUrl of pages) {
-        const $ = await loadPage(pageUrl);
-        const links = [];
-        for (const el of $(step.selector).toArray()) {
-          const url = absolutize($(el).attr('href'), pageUrl);
-          if (url && !links.includes(url)) links.push(url);
-          if (links.length >= step.max_pages) break;
-        }
-        next.push(...links);
+        next.push(...(await loadPage(pageUrl)).links[i]);
       }
     } else {
       for (const pageUrl of pages) {
         const chain = [pageUrl];
-        let $ = await loadPage(pageUrl);
+        let page = await loadPage(pageUrl);
         while (chain.length < step.max_pages) {
-          const url = absolutize($(step.selector).first().attr('href'), chain[chain.length - 1]);
+          const [url] = page.links[i];
           if (!url || chain.includes(url)) break;
           chain.push(url);
-          $ = await loadPage(url);
+          page = await loadPage(url);
         }
         next.push(...chain);
       }
@@ -157,13 +125,9 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
   }
 
   // Extracción sobre las páginas finales.
-  const separator = scrap.price_decimal_separator;
   const items = [];
   for (const pageUrl of pages) {
-    const $ = await loadPage(pageUrl);
-    const columns = scrap.fields.map((field) =>
-      $(field.selector).toArray().map((el) => readValue(field, $, el, separator)),
-    );
+    const { columns } = await loadPage(pageUrl);
     const count = Math.max(0, ...columns.map((c) => c.length));
     for (let i = 0; i < count; i += 1) {
       const values = scrap.fields.map((field, j) => columns[j][i] ?? { raw: null, numeric: null });
@@ -196,4 +160,4 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
   return { items, pagesFetched: requests, pageUrls: pages, warnings };
 }
 
-module.exports = { crawlScrap, absolutize, ScrapeError, NoResultsError, MAX_PAGES_TOTAL };
+module.exports = { crawlScrap, ScrapeError, NoResultsError, MAX_PAGES_TOTAL };
