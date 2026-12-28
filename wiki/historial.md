@@ -4,6 +4,7 @@ Un bloque por cambio. A partir del flujo nuevo, cada entrada enlaza su PR y sus 
 
 | Fecha | Tarea | Cambio | PR / commit | Tokens |
 |---|---|---|---|---|
+| 2026-12-28 | #9 | Si una ejecución no encuentra nada se guarda la página leída, que se puede descargar desde el detalle del scrap | rama `feat/9-pagina-fallida` | — |
 | 2026-12-28 | #7 | Los avisos que no se pudieron enviar se reintentan 24 horas, un texto con varios números ya no se guarda como precio, los errores no muestran los parámetros de la URL y una ejecución cortada por un reinicio se cierra como error | rama `fix/7-fiabilidad` | — |
 | 2026-12-28 | #5 | El límite de tamaño por página pasa de 5 a 15 MB (la de Meliá ocupa más de 6) y una ejecución sin resultados se reintenta una vez al minuto | rama `fix/5-paginas-grandes` | — |
 | 2026-12-28 | #3 | Seguridad: contraseña de 12 caracteres o más y orden para cambiarla, comprobación de a dónde apunta cada nombre, cabeceras, origen y contenedor sin privilegios | rama `fix/3-seguridad` | — |

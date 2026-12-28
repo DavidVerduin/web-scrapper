@@ -21,6 +21,7 @@ const parseId = (raw) => (/^\d+$/.test(raw) ? Number(raw) : null);
  *   PUT    /:id              reemplaza la definición
  *   POST   /:id/run          ejecución manual (202; 409 si ya hay una en curso)
  *   GET    /:id/runs         historial de ejecuciones
+ *   GET    /:id/runs/:runId/page  página leída por una ejecución sin resultados (texto adjunto)
  *   GET    /:id/summary      mínimo, máximo, último y precio de interés
  *   GET    /:id/series       evolución del precio por ejecución (gráfico)
  *   GET    /:id/rows         tabla en bruto de todas las ejecuciones
@@ -128,11 +129,30 @@ function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () =>
     if (!scrap) return undefined;
     const runs = db
       .prepare(
-        `SELECT id, status, trigger, started_at, finished_at, items_count, error_message
+        `SELECT id, status, trigger, started_at, finished_at, items_count, error_message,
+                EXISTS (SELECT 1 FROM failed_pages p WHERE p.run_id = scrap_runs.id) AS has_page
            FROM scrap_runs WHERE scrap_id = ? ORDER BY id DESC LIMIT 100`,
       )
-      .all(scrap.id);
+      .all(scrap.id)
+      .map((r) => ({ ...r, has_page: !!r.has_page }));
     return res.json({ runs });
+  });
+
+  // Es contenido de otra web: siempre texto adjunto. Como HTML se ejecutaría con la sesión del usuario.
+  router.get('/:id/runs/:runId/page', (req, res) => {
+    const scrap = ownScrap(req, res);
+    if (!scrap) return undefined;
+    const page = db
+      .prepare('SELECT html_gz FROM failed_pages WHERE run_id = ? AND scrap_id = ?')
+      .get(parseId(req.params.runId), scrap.id);
+    if (!page) return res.status(404).json({ error: 'esta ejecución no tiene página guardada' });
+    res.set({
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Disposition': `attachment; filename="scrap-${scrap.id}-ejecucion-${parseId(req.params.runId)}.txt"`,
+      'Content-Encoding': 'gzip',
+      'Cache-Control': 'no-store',
+    });
+    return res.end(page.html_gz);
   });
 
   router.delete('/:id', (req, res) => {

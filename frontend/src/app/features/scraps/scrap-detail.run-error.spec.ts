@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiService } from '../../core/api.service';
 import { ScrapDetailComponent } from './scrap-detail.component';
 
-const run = (id: number, status: string, error: string | null) => ({
+const run = (id: number, status: string, error: string | null, has_page = false) => ({
   id,
   status,
   trigger: 'manual',
@@ -13,6 +13,7 @@ const run = (id: number, status: string, error: string | null) => ({
   finished_at: '2027-07-01T10:00:01.000Z',
   items_count: 0,
   error_message: error,
+  has_page,
 });
 
 const DENIED = 'acceso denegado por el sitio (HTTP 403) al leer https://www.example.com/booking: el sitio no permite esta lectura automatizada';
@@ -62,6 +63,14 @@ describe('ScrapDetailComponent: última ejecución fallida', () => {
     expect(banner()!.textContent).toContain('acceso denegado por el sitio (HTTP 403)');
     expect(banner()!.textContent).toContain('no reintenta');
     expect(banner()!.textContent).toContain('no se incluyen en el precio');
+  });
+
+  it('ofrece descargar la página leída sólo en las ejecuciones que la tienen', async () => {
+    await showRuns([run(7, 'error', 'ningún selector devolvió resultados', true), run(6, 'error', 'fetch failed')]);
+    const links = [...el().querySelectorAll<HTMLAnchorElement>('a[download]')].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['/api/scraps/9/runs/7/page', '/api/scraps/9/runs/7/page']); // aviso y lista
+    await showRuns([run(6, 'error', 'fetch failed')]);
+    expect(el().querySelector('a[download]')).toBeNull();
   });
 
   it('un error de red se muestra sin la explicación de denegación', async () => {

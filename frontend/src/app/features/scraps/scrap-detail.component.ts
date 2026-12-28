@@ -40,6 +40,9 @@ import { AlertsPanelComponent } from '../alerts/alerts-panel.component';
               titular del sitio.
             </p>
           }
+          @if (failed.has_page) {
+            <p class="small"><a download [href]="pageUrl(failed)">Descargar la página leída</a> para ver qué respondió el sitio.</p>
+          }
           <p class="small muted">Los datos de esta ejecución no se incluyen en el precio ni en el histórico.</p>
         </section>
       }
@@ -104,7 +107,7 @@ import { AlertsPanelComponent } from '../alerts/alerts-panel.component';
                   <td>{{ r.trigger }}</td>
                   <td><span class="pill" [class.bad]="r.status === 'error'">{{ r.status }}</span></td>
                   <td>{{ r.items_count }}</td>
-                  <td class="small">{{ r.error_message ?? '' }}</td>
+                  <td class="small">{{ r.error_message ?? '' }} @if (r.has_page) { <a download [href]="pageUrl(r)">Descargar página</a> }</td>
                 </tr>
               } @empty {
                 <tr><td colspan="5" class="muted">Aún no hay ejecuciones.</td></tr>
@@ -172,6 +175,10 @@ export class ScrapDetailComponent implements OnInit, OnDestroy {
 
   fmt(value: number | null, m: Summary): string {
     return formatPrice(value, m.separator, m.currency);
+  }
+
+  pageUrl(run: RunRow): string {
+    return `/api/scraps/${this.id}/runs/${run.id}/page`;
   }
 
   /** Denegación del sitio (HTTP 403), distinta de errores de red, timeout o selectores. */

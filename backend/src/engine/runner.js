@@ -1,9 +1,12 @@
 'use strict';
 
+const { promisify } = require('node:util');
+const gzip = promisify(require('node:zlib').gzip);
 const { crawlScrap, NoResultsError } = require('./crawl');
 const { loadScrap } = require('../scraps/repo');
 
 const NO_RESULTS_RETRY_MS = 60_000;
+const FAILED_PAGES_KEPT = 3;
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -52,6 +55,18 @@ function saveItems(db, runId, scrap, items) {
   })();
 }
 
+/** Guarda la página en la que no apareció nada, para poder ver qué respondió el sitio (#9). */
+async function saveFailedPage(db, runId, scrapId, html) {
+  const compressed = await gzip(html);
+  db.transaction(() => {
+    db.prepare('INSERT INTO failed_pages (run_id, scrap_id, html_gz) VALUES (?, ?, ?)').run(runId, scrapId, compressed);
+    db.prepare(
+      `DELETE FROM failed_pages WHERE scrap_id = ? AND run_id NOT IN
+         (SELECT run_id FROM failed_pages WHERE scrap_id = ? ORDER BY run_id DESC LIMIT ?)`,
+    ).run(scrapId, scrapId, FAILED_PAGES_KEPT);
+  })();
+}
+
 /**
  * Ejecuta un scrap y guarda su resultado. Nunca lanza: cualquier fallo de red,
  * selector o persistencia deja la ejecución en `error` con su mensaje.
@@ -84,6 +99,10 @@ async function executeRun({ db, scrapId, trigger, runId: givenRunId = null, fetc
     result = { runId, status: 'ok', itemsCount: crawled.items.length, errorMessage: null, warnings: crawled.warnings };
   } catch (err) {
     const message = err && err.message ? err.message : String(err);
+    if (err instanceof NoResultsError) {
+      await saveFailedPage(db, runId, scrapId, err.html)
+        .catch((e) => log.warn(`[engine] no se pudo guardar la página de la ejecución ${runId}: ${e.message}`));
+    }
     db.prepare(
       "UPDATE scrap_runs SET status = 'error', finished_at = ?, error_message = ? WHERE id = ?",
     ).run(now().toISOString(), message, runId);
