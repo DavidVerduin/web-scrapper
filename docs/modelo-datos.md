@@ -156,7 +156,7 @@ erDiagram
 ## Decisiones de implementación
 
 - `scrap_runs.status = 'skipped'` y la columna `price_alerts.armed` no estaban en el modelo inicial; se añadieron en las migraciones `002` y `003`.
-- Al editar un scrap, los campos se sincronizan por **nombre**: los que siguen existiendo conservan su `id`, así los avisos y valores históricos no se pierden. Quitar un campo sí borra sus valores y avisos (cascada).
+- Al editar un scrap, los campos se sincronizan por **`id`**, así que renombrar uno conserva sus avisos y valores históricos. Los que llegan sin `id` se reconocen por su nombre. Quitar un campo sí borra sus valores y avisos (cascada).
 - Retención: se borran los items con `captured_at < now − retention_days`. Un dato exactamente en el límite se conserva.
 - Avisos: `below` avisa si `valor <= umbral`, `above` si `valor >= umbral`. El valor observado es el mínimo (below) o máximo (above) del campo en la ejecución.
 - Avisos relativos: `price_alerts.kind` y `reference` (migración `008`). En `percent`, `threshold` es el porcentaje de bajada; en `minimum` no se usa. `reference` es el precio con el que se compara: el que había al crear el aviso (en `minimum`, el más bajo guardado) y, tras cada aviso, el avisado. Compararse con él y no con la lectura anterior evita perder una bajada lenta o la que llega dentro de `cooldown_hours`. `alert_events.reference` guarda con qué se comparó, para que un aviso reenviado diga lo mismo.

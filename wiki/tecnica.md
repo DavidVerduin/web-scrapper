@@ -14,7 +14,7 @@ Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md`
 |---|---|
 | Sesiones en SQLite (T17) | Reiniciar el contenedor no obliga a volver a entrar. |
 | Protección SSRF (T19): se rechazan IP literales y nombres locales | Evitar que un scrap apunte a la LAN o al loopback. |
-| Edición de campos por **nombre** | Conserva `id`, avisos y valores históricos al editar. |
+| Al editar, los campos se reconocen por su `id` y, si no lo traen, por su nombre (#18) | Cambiar el nombre de un campo conserva sus avisos y sus valores históricos. |
 | Avisos con `armed` y `cooldown_hours` | Avisar una vez por cruce, no en cada ejecución. |
 | `below`: `valor <= umbral`; `above`: `valor >= umbral` | Semántica inclusiva, sobre mínimo/máximo del campo en la ejecución. |
 | Retención: se borran items con `captured_at < now − retention_days` | El dato justo en el límite se conserva. |

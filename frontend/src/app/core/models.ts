@@ -13,7 +13,8 @@ export interface StepDef {
 }
 
 export interface FieldDef {
-  id?: number;
+  /** Identifica un campo ya guardado: al enviarlo, puede cambiar de nombre sin perder su histórico. */
+  id?: number | null;
   name: string;
   selector: string;
   attribute: string;

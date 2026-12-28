@@ -129,6 +129,7 @@ Los casos marcados como **[Ejecutar]** son los que haces tú. Anota en la column
 | S6 | Edita el scrap y cambia el selector de un campo. | Se guarda sin perder el histórico de ejecuciones. | |
 | S7 | Aviso legal: en "Nuevo scrap" comprueba que aparece el aviso sobre robots.txt y que no puedes guardar sin marcar la casilla. | Sin marcar, el error aparece en el campo de aceptación y no se guarda. | |
 | S8 | En "Editar scrap", comprueba que el aviso legal **no** aparece. | No aparece. | |
+| S9 | Cambia el nombre de un campo que ya tenga lecturas y un aviso, y guarda. | El detalle muestra el nombre nuevo con las mismas lecturas, y el aviso sigue en la lista. | |
 
 ### 4.3 Prueba sin guardar y ejecución
 

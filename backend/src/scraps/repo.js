@@ -27,34 +27,41 @@ function insertSteps(db, scrapId, steps) {
 }
 
 /**
- * Sincroniza los campos por nombre: los que siguen existiendo conservan su id
- * (y con él, sus valores históricos y sus avisos); los nuevos se insertan y los
- * quitados se borran.
+ * Sincroniza los campos: los que siguen existiendo conservan su id (y con él,
+ * sus valores históricos y sus avisos), los nuevos se insertan y los quitados se
+ * borran. Cada campo se reconoce por su id, así que puede cambiar de nombre; si
+ * no lo trae, o no es de este scrap, por su nombre.
  */
 function syncFields(db, scrapId, fields) {
-  const existing = new Map(
-    db.prepare('SELECT id, name FROM scrap_fields WHERE scrap_id = ?').all(scrapId).map((r) => [r.name, r.id]),
+  const left = new Map(
+    db.prepare('SELECT id, name FROM scrap_fields WHERE scrap_id = ?').all(scrapId).map((r) => [r.id, r.name]),
   );
-  const wanted = new Set(fields.map((f) => f.name));
-  for (const [name, id] of existing) {
-    if (!wanted.has(name)) db.prepare('DELETE FROM scrap_fields WHERE id = ?').run(id);
-  }
+  const ids = fields.map((f) => (left.delete(f.id) ? f.id : null));
+  const byName = new Map([...left].map(([id, name]) => [name, id]));
+  fields.forEach((f, i) => {
+    if (ids[i] !== null || !byName.has(f.name)) return;
+    ids[i] = byName.get(f.name);
+    left.delete(ids[i]);
+  });
+
+  const del = db.prepare('DELETE FROM scrap_fields WHERE id = ?');
+  for (const id of left.keys()) del.run(id);
+  // El nombre es único por scrap: se liberan todos antes, por si dos campos se lo intercambian.
+  db.prepare('UPDATE scrap_fields SET name = char(0) || id WHERE scrap_id = ?').run(scrapId);
+
   const upd = db.prepare(
-    `UPDATE scrap_fields SET selector = ?, attribute = ?, value_type = ?, is_item_key = ?, is_price_of_interest = ?
+    `UPDATE scrap_fields SET name = ?, selector = ?, attribute = ?, value_type = ?, is_item_key = ?, is_price_of_interest = ?
      WHERE id = ?`,
   );
   const ins = db.prepare(
-    `INSERT INTO scrap_fields (scrap_id, name, selector, attribute, value_type, is_item_key, is_price_of_interest)
+    `INSERT INTO scrap_fields (name, selector, attribute, value_type, is_item_key, is_price_of_interest, scrap_id)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
-  for (const f of fields) {
-    const flags = [f.is_item_key ? 1 : 0, f.is_price_of_interest ? 1 : 0];
-    if (existing.has(f.name)) {
-      upd.run(f.selector, f.attribute, f.value_type, ...flags, existing.get(f.name));
-    } else {
-      ins.run(scrapId, f.name, f.selector, f.attribute, f.value_type, ...flags);
-    }
-  }
+  fields.forEach((f, i) => {
+    const values = [f.name, f.selector, f.attribute, f.value_type, f.is_item_key ? 1 : 0, f.is_price_of_interest ? 1 : 0];
+    if (ids[i] !== null) upd.run(...values, ids[i]);
+    else ins.run(...values, scrapId);
+  });
 }
 
 function createScrap(db, userId, data, nowIso) {
