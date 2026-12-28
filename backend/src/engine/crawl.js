@@ -5,7 +5,7 @@ const { parseNumber } = require('./price');
 const { identifyBlocker } = require('../net/denied');
 
 const MAX_PAGES_TOTAL = 500;
-const MAX_PAGE_BYTES = 5 * 1024 * 1024;
+const MAX_PAGE_BYTES = 15 * 1024 * 1024; // hay páginas reales de más de 6 MB (#5)
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 class ScrapeError extends Error {
@@ -14,6 +14,9 @@ class ScrapeError extends Error {
     this.name = 'ScrapeError';
   }
 }
+
+/** La lectura funcionó, pero ningún campo encontró nada. */
+class NoResultsError extends ScrapeError {}
 
 /** Lee el cuerpo sin pasar de un tamaño: una página enorme bloquearía el análisis o agotaría la memoria. */
 async function readPage(res, url) {
@@ -87,6 +90,7 @@ function readValue(field, $, el, separator) {
 async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal = MAX_PAGES_TOTAL, now = () => new Date() }) {
   const documents = new Map(); // url -> cheerio root
   let requests = 0;
+  let bytesRead = 0;
 
   const loadPage = async (url) => {
     if (documents.has(url)) return documents.get(url);
@@ -107,7 +111,9 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
       );
     }
     if (!res.ok) throw new ScrapeError(`HTTP ${res.status} al leer ${url}`);
-    const $ = cheerio.load(await readPage(res, url));
+    const html = await readPage(res, url);
+    bytesRead += Buffer.byteLength(html);
+    const $ = cheerio.load(html);
     documents.set(url, $);
     return $;
   };
@@ -161,7 +167,9 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
   }
 
   if (items.length === 0) {
-    throw new ScrapeError('ningún selector devolvió resultados; revise los selectores de los campos');
+    // El tamaño ayuda a distinguir una página sin contenido de un selector que ya no vale.
+    const read = `${requests} ${requests === 1 ? 'página' : 'páginas'}, ${(bytesRead / 1024 / 1024).toFixed(2)} MB leídos`;
+    throw new NoResultsError(`ningún selector devolvió resultados (${read}); revise los selectores de los campos`);
   }
 
   // Avisos de calidad: sin clave de item, el mismo producto no se reconoce entre ejecuciones.
@@ -177,4 +185,4 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
   return { items, pagesFetched: requests, pageUrls: pages, warnings };
 }
 
-module.exports = { crawlScrap, absolutize, ScrapeError, MAX_PAGES_TOTAL };
+module.exports = { crawlScrap, absolutize, ScrapeError, NoResultsError, MAX_PAGES_TOTAL };

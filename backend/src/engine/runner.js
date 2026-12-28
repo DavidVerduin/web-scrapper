@@ -1,7 +1,10 @@
 'use strict';
 
-const { crawlScrap } = require('./crawl');
+const { crawlScrap, NoResultsError } = require('./crawl');
 const { loadScrap } = require('../scraps/repo');
+
+const NO_RESULTS_RETRY_MS = 60_000;
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Impide dos ejecuciones simultáneas del mismo scrap. Lo usan la API manual
@@ -56,14 +59,23 @@ function saveItems(db, runId, scrap, items) {
  * `runId` opcional: si la ruta ya creó la fila `running` (para devolver su id
  * antes de terminar). Devuelve { runId, status, itemsCount, errorMessage }.
  * Quien la invoca debe haber adquirido el coordinador para ese scrap.
+ *
+ * Si no aparece ningún resultado se repite la lectura UNA vez al cabo de un
+ * minuto: hay sitios que a veces responden 200 sin el contenido (#5).
  */
-async function executeRun({ db, scrapId, trigger, runId: givenRunId = null, fetcher, sleep, now = () => new Date(), log = console, onFinished = null }) {
+async function executeRun({ db, scrapId, trigger, runId: givenRunId = null, fetcher, sleep = defaultSleep, now = () => new Date(), log = console, onFinished = null }) {
   const runId = givenRunId ?? insertRun(db, scrapId, trigger, 'running', now().toISOString());
   let result;
   try {
     const scrap = loadScrap(db, scrapId);
     if (!scrap) throw new Error('el scrap ya no existe');
-    const crawled = await crawlScrap(scrap, { fetcher, sleep, now });
+    const crawl = () => crawlScrap(scrap, { fetcher, sleep, now });
+    const crawled = await crawl().catch(async (err) => {
+      if (!(err instanceof NoResultsError)) throw err;
+      log.warn(`[engine] ejecución ${runId} del scrap ${scrapId}: ${err.message}; se reintenta en ${NO_RESULTS_RETRY_MS / 1000} s`);
+      await sleep(NO_RESULTS_RETRY_MS);
+      return crawl();
+    });
     saveItems(db, runId, scrap, crawled.items);
     for (const w of crawled.warnings) log.warn(`[engine] scrap ${scrapId}: ${w}`);
     db.prepare(
