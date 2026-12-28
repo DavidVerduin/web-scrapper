@@ -99,9 +99,14 @@ function validateScrap(body) {
   else if (body.fields.length > MAX_FIELDS) fail('fields', `máximo ${MAX_FIELDS} campos`);
   else {
     const seen = new Set();
+    const seenIds = new Set();
     body.fields.forEach((f, i) => {
       const p = `fields[${i}]`;
       if (!isObj(f)) return fail(p, 'debe ser un objeto');
+      const id = f.id ?? null;
+      if (id !== null && (!Number.isInteger(id) || id < 1)) fail(`${p}.id`, 'debe ser un entero positivo');
+      else if (id !== null && seenIds.has(id)) fail(`${p}.id`, 'campo repetido');
+      seenIds.add(id);
       const fname = str(f.name);
       if (!fname) fail(`${p}.name`, 'obligatorio');
       else if (seen.has(fname)) fail(`${p}.name`, 'nombre duplicado');
@@ -117,6 +122,7 @@ function validateScrap(body) {
         fail(`${p}.is_price_of_interest`, 'debe ser booleano');
       }
       fields.push({
+        id,
         name: fname,
         selector: sel,
         attribute,

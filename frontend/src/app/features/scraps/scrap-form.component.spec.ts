@@ -52,3 +52,30 @@ describe('ScrapFormComponent: aviso de robots.txt y términos', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith('/scraps/7');
   });
 });
+
+describe('ScrapFormComponent: edición de campos', () => {
+  it('renombrar un campo envía su id, para que conserve su histórico', async () => {
+    const field = (id: number, name: string) => ({ id, name, selector: '.p', attribute: 'textContent', value_type: 'price', is_item_key: false, is_price_of_interest: false });
+    const scrap = {
+      id: 3, name: 'Hotel', start_url: 'https://example.com/', cron_expression: null, enabled: false, retention_days: 90, request_delay_ms: 1000,
+      price_decimal_separator: ',', currency: 'EUR', steps: [], fields: [field(11, 'Desayuno'), field(12, 'Media Pension')],
+    };
+    const updateScrap = vi.fn((_id: number, _body: { fields: { id?: number | null; name: string }[] }) => of({ scrap: { id: 3 } }));
+    await TestBed.configureTestingModule({
+      imports: [ScrapFormComponent],
+      providers: [
+        { provide: ApiService, useValue: { getScrap: () => of({ scrap }), updateScrap, listScraps: () => of({ scraps: [] }) } },
+        { provide: Router, useValue: { navigateByUrl: async () => true } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '3' } } } },
+      ],
+    }).overrideComponent(ScrapFormComponent, { set: { template: '' , imports: [] } }).compileComponents();
+    const component = TestBed.createComponent(ScrapFormComponent).componentInstance;
+    await component.ngOnInit();
+    component.fields.at(1).patchValue({ name: 'Media Pensión' });
+    component.addField();
+    component.fields.at(2).patchValue({ name: 'Todo incluido', selector: '.t' });
+    await component.save();
+    const sent = updateScrap.mock.calls[0][1].fields;
+    expect(sent.map((f) => [f.id ?? null, f.name])).toEqual([[11, 'Desayuno'], [12, 'Media Pensión'], [null, 'Todo incluido']]);
+  });
+});

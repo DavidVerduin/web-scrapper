@@ -292,6 +292,7 @@ export class ScrapFormComponent implements OnInit {
 
   addField(f?: FieldDef): void {
     this.fields.push(this.fb.nonNullable.group({
+      id: [f?.id ?? null],
       name: [f?.name ?? '', Validators.required],
       selector: [f?.selector ?? '', Validators.required],
       attribute: [f?.attribute ?? 'textContent'],
