@@ -20,6 +20,14 @@ const cases = [
   ['1,234.56 $', ',', null], // contradice el separador
   ['1,234,56', ',', null], // dos separadores decimales
   ['1.234.567', '.', null],
+  ['1 234,56 €', ',', 1234.56], // espacio como separador de miles
+  ["1'234.56 CHF", '.', 1234.56],
+  ['Desde 273 EUR / noche', ',', 273],
+  // Más de un número: no se sabe cuál es el precio. Antes se pegaban («5040»).
+  ['Antes 50 € Ahora 40 €', ',', null],
+  ['2 x 1.666 EUR', ',', null],
+  ['450 €/7 noches', ',', null],
+  ['12,50 € (IVA 21%)', ',', null],
 ];
 
 for (const [raw, sep, expected] of cases) {

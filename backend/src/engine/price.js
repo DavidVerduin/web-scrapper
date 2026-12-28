@@ -1,22 +1,25 @@
 'use strict';
 
+// Un número: cifras con sus separadores. El espacio y el apóstrofo sólo cuentan si agrupan miles.
+const NUMBER = /\d{1,3}(?:[\s'’]\d{3})+(?!\d)(?:[.,]\d+)*|\d+(?:[.,]\d+)*/g;
+
 /**
  * Normaliza un texto numérico a número, según el separador decimal del scrap.
  *   separator ','  →  "1.234,56 €" = 1234.56   ("." agrupa miles de 3 en 3)
  *   separator '.'  →  "1,234.56 $" = 1234.56   ("," agrupa miles de 3 en 3)
  *   separator ','  →  "$12.5"      = null       (el punto no agrupa miles: contradice el separador)
- * Devuelve null si no hay dígitos o si el texto no encaja con el separador.
+ * Devuelve null si no hay dígitos, si el texto no encaja con el separador o si
+ * hay más de un número («Antes 50 € Ahora 40 €»): no se sabe cuál es el precio.
  * El texto original se guarda aparte, así que nunca se pierde.
  */
 function parseNumber(raw, separator = ',') {
   if (raw === null || raw === undefined) return null;
   const s = String(raw).trim();
-  if (!/\d/.test(s)) return null;
+  const numbers = s.match(NUMBER);
+  if (numbers === null || numbers.length > 1) return null;
 
   const negative = s.startsWith('-');
-  // Sólo dígitos y separadores: fuera símbolos de moneda, espacios y texto.
-  const t = s.replace(/[^\d.,]/g, '');
-  if (!/\d/.test(t)) return null;
+  const t = numbers[0].replace(/[\s'’]/g, '');
 
   const decimal = separator === '.' ? '.' : ',';
   const thousands = decimal === ',' ? '.' : ',';

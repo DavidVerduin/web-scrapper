@@ -9,11 +9,13 @@ const { createLoginRateLimiter } = require('./auth/ratelimit');
 const { createFetcher } = require('./net/fetcher');
 const { createGuardedFetcher, proxyResolver, publicLookup } = require('./net/guard');
 const { createDeniedFallbackFetcher } = require('./net/denied');
-const { createRunCoordinator } = require('./engine/runner');
+const { createRunCoordinator, closeInterruptedRuns } = require('./engine/runner');
 const { createScheduler } = require('./scheduler');
 const { createAlertService } = require('./alerts/service');
 const { createTelegramClient } = require('./telegram/client');
 const { createRetention, startRetentionJob } = require('./retention');
+
+const PENDING_ALERTS_EVERY_MS = 10 * 60 * 1000;
 
 /**
  * Punto de composición: construye las dependencias reales a partir de la
@@ -86,8 +88,25 @@ function buildServices(config, log = createLogger({ level: config.logLevel })) {
       cookieSecure: false, // acceso sólo por red local (HTTP)
     },
     startBackground() {
+      const interrupted = closeInterruptedRuns(db);
       scheduler.start();
-      return startRetentionJob({ retention, expr: config.retentionJobCron, log });
+      const job = startRetentionJob({ retention, expr: config.retentionJobCron, log });
+      (async () => {
+        for (const run of interrupted) {
+          log.warn(`[engine] ejecución ${run.runId} del scrap ${run.scrapId} interrumpida por un reinicio`);
+          await alerts.afterRun(run);
+        }
+      })().catch((err) => log.error(`[alerts] ${err.message}`));
+      const timer = setInterval(() => {
+        alerts.retryPending().catch((err) => log.error(`[alerts] fallo al reenviar avisos: ${err.message}`));
+      }, PENDING_ALERTS_EVERY_MS);
+      timer.unref();
+      return {
+        stop() {
+          clearInterval(timer);
+          job.stop();
+        },
+      };
     },
     stopBackground(job) {
       if (job) job.stop();

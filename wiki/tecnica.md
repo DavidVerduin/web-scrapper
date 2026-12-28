@@ -22,6 +22,8 @@ Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md`
 | `TZ` definida en el compose (T18) | Los crons corren en hora local. |
 | Máximo de 15 MB por página (#5) | Frenar páginas desmedidas sin dejar fuera las reales, que pasan de 6 MB. |
 | Un único reintento, al minuto, si no hay ningún resultado (#5) | Hay sitios que a veces responden 200 sin el contenido. |
+| Con más de un número en el texto no hay precio (#7) | Mejor un hueco con el texto original que un precio inventado. |
+| Avisos pendientes en BD, reintento cada 10 min durante 24 h (#7) | Telegram sale por la VPN: si cae, el aviso no se pierde aunque se reinicie el servicio. |
 | Rate limit de login (429 + `Retry-After`) | Frenar fuerza bruta. |
 | Salida solo por proxy de gluetun; diagnóstico de IP al arrancar (T10) | Garantizar que el tráfico sale por la VPN. |
 

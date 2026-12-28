@@ -110,7 +110,7 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
           + (res.browserProfileTried ? '; también falló con el perfil de navegador' : ''),
       );
     }
-    if (!res.ok) throw new ScrapeError(`HTTP ${res.status} al leer ${url}`);
+    if (!res.ok) throw new ScrapeError(`HTTP ${res.status} al leer ${safePath(url)}`);
     const html = await readPage(res, url);
     bytesRead += Buffer.byteLength(html);
     const $ = cheerio.load(html);
@@ -181,6 +181,10 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
     const withoutKey = items.filter((i) => i.itemKey === null).length;
     if (withoutKey > 0) warnings.push(`${withoutKey} item(s) sin valor en el campo clave`);
   }
+
+  const unread = items.flatMap((i) => i.values)
+    .filter((v, i) => scrap.fields[i % scrap.fields.length].value_type !== 'text' && v.raw !== null && v.numeric === null).length;
+  if (unread > 0) warnings.push(`${unread} valor(es) con texto que no se ha podido leer como un único número`);
 
   return { items, pagesFetched: requests, pageUrls: pages, warnings };
 }

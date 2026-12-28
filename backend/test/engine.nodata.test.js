@@ -77,7 +77,7 @@ test('otros errores no se reintentan', async () => {
   const fetcher = serve(['boom', 500], [WITH_PRICE]);
   const r = await run(fetcher);
   assert.equal(r.status, 'error');
-  assert.match(r.errorMessage, /HTTP 500/);
+  assert.equal(r.errorMessage, 'HTTP 500 al leer https://example.com/tarifas'); // sin los parámetros de la URL
   assert.equal(fetcher.hits, 1);
   assert.deepEqual(waits, []);
 });
