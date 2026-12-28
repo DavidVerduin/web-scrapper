@@ -12,7 +12,7 @@ const { silentLog } = require('./helpers');
 
 function tmpConfig() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wsm-wiring-'));
-  const config = loadConfig({ DATA_DIR: dir, ADMIN_PASSWORD: 'x' });
+  const config = loadConfig({ DATA_DIR: dir, ADMIN_PASSWORD: 'clave-de-prueba' });
   return { config, dir };
 }
 

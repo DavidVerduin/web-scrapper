@@ -18,9 +18,8 @@ Proyecto independiente (repo `web-scrapper`). Arranca solo con `docker compose u
 ## Puesta en marcha
 
 1. (Opcional) `cp .env.example .env` y ajusta:
-   - `WEB_SCRAPPER_ADMIN_PASSWORD`: contraseña del administrador. Si se deja vacía,
-     se genera una aleatoria que aparece **una sola vez** en el log
-     (`docker logs web-scrapper`).
+   - `WEB_SCRAPPER_ADMIN_PASSWORD`: contraseña del administrador, de 12 caracteres o más.
+     Si se deja vacía, se genera una aleatoria y se guarda en `data/admin-password`.
    - `WEB_SCRAPPER_TELEGRAM_BOT_TOKEN`: token del bot (BotFather). Opcional.
 2. Levantar el servicio:
    ```bash
@@ -37,12 +36,13 @@ COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
 GLUETUN_HTTPPROXY_USER=...      # los mismos valores que en media-server/.env
 GLUETUN_HTTPPROXY_PASSWORD=...
 ```
-El override une el contenedor a la red `media-server_default` (configurable con
+El override une el contenedor a la red `media-salida`, donde solo está gluetun (configurable con
 `VPN_NETWORK`) y usa `http://gluetun:8888` como proxy. Comprobación: `scripts/smoke.sh`.
 
-Si se pierde la contraseña generada, la forma más simple de recuperarla es fijar
-`WEB_SCRAPPER_ADMIN_PASSWORD` y borrar `data/web-scrapper-manager.db*` (esto
-borra todos los scraps y el histórico).
+Para cambiar la contraseña, o si se ha perdido (se cierran las sesiones abiertas; los datos no se tocan):
+```bash
+read -rs P && printf %s "$P" | docker exec -i web-scrapper node src/auth/set-password.js
+```
 
 ### Alta del bot de Telegram
 

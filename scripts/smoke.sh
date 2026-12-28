@@ -6,7 +6,7 @@
 # la contraseña de administrador. Orden de búsqueda:
 #   1. WSM_ADMIN_PASSWORD (variable de entorno)
 #   2. WEB_SCRAPPER_ADMIN_PASSWORD en .env
-#   3. la contraseña generada en el log del contenedor (sólo la primera vez)
+#   3. la contraseña generada, que está en la carpeta de datos
 #
 # Variables de prueba: WSM_SKIP_COMPOSE=1 no ejecuta docker compose.
 set -euo pipefail
@@ -29,7 +29,7 @@ resolve_password() {
       return
     fi
   fi
-  docker logs web-scrapper 2>&1 | grep -oP 'contraseña generada: \K\S+' | head -1 || true
+  docker exec web-scrapper cat /data/admin-password 2>/dev/null || true
 }
 
 JAR=""

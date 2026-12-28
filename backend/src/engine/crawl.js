@@ -5,6 +5,7 @@ const { parseNumber } = require('./price');
 const { identifyBlocker } = require('../net/denied');
 
 const MAX_PAGES_TOTAL = 500;
+const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 class ScrapeError extends Error {
@@ -12,6 +13,19 @@ class ScrapeError extends Error {
     super(message);
     this.name = 'ScrapeError';
   }
+}
+
+/** Lee el cuerpo sin pasar de un tamaño: una página enorme bloquearía el análisis o agotaría la memoria. */
+async function readPage(res, url) {
+  const decoder = new TextDecoder();
+  let size = 0;
+  let text = '';
+  for await (const chunk of res.body ?? []) {
+    size += chunk.length;
+    if (size > MAX_PAGE_BYTES) throw new ScrapeError(`la página ${safePath(url)} pasa de ${MAX_PAGE_BYTES / 1024 / 1024} MB`);
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
 }
 
 /** Resuelve un href contra la URL base. Sólo admite http(s); quita el #fragmento. */
@@ -85,7 +99,7 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
     if (res.status === 403) {
       // El reintento con perfil de navegador, si procede, ya lo hizo el fetcher (net/denied.js).
       // Sólo se muestra origen y ruta (sin query ni cabeceras) para no filtrar datos.
-      const blocker = identifyBlocker(res.headers, await res.text().catch(() => ''));
+      const blocker = identifyBlocker(res.headers, await readPage(res, url).catch(() => ''));
       throw new ScrapeError(
         `acceso denegado por el sitio (HTTP 403) al leer ${safePath(url)}: el sitio no permite esta lectura automatizada`
           + (blocker ? `; bloqueado por ${blocker}` : '')
@@ -93,7 +107,7 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
       );
     }
     if (!res.ok) throw new ScrapeError(`HTTP ${res.status} al leer ${url}`);
-    const $ = cheerio.load(await res.text());
+    const $ = cheerio.load(await readPage(res, url));
     documents.set(url, $);
     return $;
   };

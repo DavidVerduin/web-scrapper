@@ -52,7 +52,7 @@ test('items sin valor en el campo clave se cuentan en el aviso', async () => {
 
 test('la ejecución registra los avisos en el log', async () => {
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, { info() {}, warn() {}, error() {} });
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, { info() {}, warn() {}, error() {} });
   const logged = [];
   const log = { info() {}, error() {}, warn: (m) => logged.push(m) };
   const id = createScrap(db, 1, def([{ name: 'n', selector: '.name' }]), new Date().toISOString());

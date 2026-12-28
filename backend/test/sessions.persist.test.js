@@ -15,7 +15,7 @@ test('una sesión creada en una instancia sigue válida tras reabrir la base (re
   const file = path.join(dir, 'app.db');
   try {
     const db1 = openDatabase(file);
-    ensureAdmin(db1, { username: 'admin', password: 'x' }, silentLog);
+    ensureAdmin(db1, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
     const token = createSessionStore({ ttlMs: 60_000, db: db1 }).create(1);
     db1.close(); // "reinicio": se cierra el proceso y se vuelve a abrir la base
 
@@ -30,7 +30,7 @@ test('una sesión creada en una instancia sigue válida tras reabrir la base (re
 
 test('en la base sólo se guarda el hash del token, nunca el token en claro', () => {
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
   const store = createSessionStore({ ttlMs: 60_000, db });
   const token = store.create(1);
   const rows = db.prepare('SELECT token_hash FROM sessions').all();
@@ -43,7 +43,7 @@ test('en la base sólo se guarda el hash del token, nunca el token en claro', ()
 test('logout borra la sesión persistida y una sesión caducada no es válida', () => {
   let t = 1_000_000;
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
   const store = createSessionStore({ ttlMs: 1000, db, now: () => t });
   const a = store.create(1);
   store.destroy(a);
@@ -57,7 +57,7 @@ test('logout borra la sesión persistida y una sesión caducada no es válida', 
 
 test('el borrado de un usuario elimina sus sesiones (cascada)', () => {
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
   createSessionStore({ ttlMs: 60_000, db }).create(1);
   db.prepare('DELETE FROM users WHERE id = 1').run();
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0);

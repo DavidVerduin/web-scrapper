@@ -28,7 +28,7 @@ function fakeCronDriver() {
 
 function setup({ fetcher, sleep = async () => {} } = {}) {
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
   const driver = fakeCronDriver();
   const coordinator = createRunCoordinator();
   const scheduler = createScheduler({ db, coordinator, fetcher, sleep, log: silentLog, driver });

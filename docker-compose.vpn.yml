@@ -1,6 +1,7 @@
 # Opcional: saca el tráfico por el proxy de gluetun del stack media-server.
 # Uso: COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml docker compose up -d   (o ponlo en .env)
-# Requiere el stack media-server levantado (red compartida) y GLUETUN_HTTPPROXY_USER/PASSWORD en .env.
+# La red media-salida solo tiene gluetun: desde aquí no se llega a Sonarr, al panel ni a Watchtower.
+# Requiere el stack media-server levantado (crea esa red) y GLUETUN_HTTPPROXY_USER/PASSWORD en .env.
 services:
   web-scrapper:
     environment:
@@ -9,4 +10,4 @@ services:
 networks:
   vpn:
     external: true
-    name: ${VPN_NETWORK:-media-server_default}
+    name: ${VPN_NETWORK:-media-salida}

@@ -25,7 +25,7 @@ before(async () => {
     '/ok': '<html><body><span class="sku">A</span><span class="price">1,00 €</span></body></html>',
   });
   db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
 });
 after(async () => {
   db.close();

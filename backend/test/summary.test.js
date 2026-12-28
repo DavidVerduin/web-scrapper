@@ -17,7 +17,7 @@ const { silentLog } = require('./helpers');
  */
 function seed({ withPriceField = true } = {}) {
   const db = openDatabase(':memory:');
-  ensureAdmin(db, { username: 'admin', password: 'x' }, silentLog);
+  ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
   const scrapId = db.prepare(
     `INSERT INTO scraps (user_id, name, start_url, retention_days, request_delay_ms, price_decimal_separator, currency, created_at, updated_at)
      VALUES (1, 'Auriculares', 'https://example.com', 90, 0, ',', 'EUR', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
