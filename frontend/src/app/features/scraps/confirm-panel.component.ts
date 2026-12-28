@@ -4,18 +4,19 @@ import { Component, input, output } from '@angular/core';
 @Component({
   selector: 'app-confirm-panel',
   template: `
-    <div class="confirm card" role="alertdialog" aria-live="assertive" [attr.aria-label]="title()">
+    <div class="confirm" role="alertdialog" aria-live="assertive" [attr.aria-label]="title()">
       <p><strong>{{ title() }}</strong></p>
       <p class="small muted">{{ detail() }}</p>
+      <ng-content />
       <div class="actions">
-        <button type="button" class="ghost" data-testid="cancel" (click)="cancelled.emit()">Cancelar</button>
-        <button type="button" class="danger-solid" data-testid="confirm" (click)="confirmed.emit()">{{ confirmLabel() }}</button>
+        <button type="button" class="btn" data-testid="cancel" (click)="cancelled.emit()">Cancelar</button>
+        <button type="button" class="btn solid" data-testid="confirm" (click)="confirmed.emit()">{{ confirmLabel() }}</button>
       </div>
     </div>
   `,
   styles: `
-    .confirm { border-color: var(--danger); display: grid; gap: 8px; }
-    .danger-solid { background: var(--danger); color: #0d0d0d; }
+    .confirm { display: grid; gap: .7rem; padding: 1.1rem; border-radius: var(--r); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+    .solid { background: var(--bad); border-color: var(--bad); color: var(--bg); }
   `,
 })
 export class ConfirmPanelComponent {

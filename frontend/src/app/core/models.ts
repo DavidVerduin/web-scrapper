@@ -48,7 +48,16 @@ export interface ScrapListItem {
   enabled: boolean;
   last_status: string | null;
   last_started_at: string | null;
-  price: { min: number | null; last: number | null; currency: string | null; separator: ',' | '.' };
+  price: {
+    /** Campo que se muestra: el precio de interés o el primero de tipo precio. */
+    field: string | null;
+    min: number | null;
+    last: number | null;
+    currency: string | null;
+    separator: ',' | '.';
+    /** Últimos valores, del más antiguo al más reciente. */
+    trend: number[];
+  };
 }
 
 export interface ApiErrorBody {
@@ -73,6 +82,16 @@ export interface SeriesPoint {
   startedAt: string;
   value: number;
   points: number;
+}
+
+/** Evolución de un campo de precio. */
+export interface FieldSeries {
+  field: { id: number; name: string };
+  /** Precio de la última ejecución correcta; null si en ella no apareció. */
+  last: number | null;
+  min: number | null;
+  max: number | null;
+  points: SeriesPoint[];
 }
 
 export interface RawRow {
@@ -109,6 +128,8 @@ export interface TestResult {
 export type AlertDirection = 'below' | 'above';
 
 export interface AlertInput {
+  /** Campo vigilado; sin él, el precio de interés del scrap. */
+  field_id?: number;
   direction: AlertDirection;
   threshold: number;
   cooldown_hours: number;

@@ -45,7 +45,7 @@ test('la lista incluye mínimo y último precio de cada scrap, sin entrar al det
   assert.equal(res.status, 200);
   const { scraps } = await res.json();
   const a = scraps.find((s) => s.id === Number(withPrices));
-  assert.deepEqual(a.price, { min: 80, last: 90, currency: 'EUR', separator: ',' });
+  assert.deepEqual(a.price, { field: 'precio', min: 80, last: 90, currency: 'EUR', separator: ',', trend: [80, 90] });
 });
 
 test('un scrap sin datos aparece en la lista con precios nulos, no con ceros', async () => {

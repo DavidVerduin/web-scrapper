@@ -1,9 +1,9 @@
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { AlertRule } from '../../core/models';
-import { formatDate, formatPrice } from '../../core/format';
+import { AlertRule, FieldSeries } from '../../core/models';
+import { formatPrice, formatWhen } from '../../core/format';
 
 /**
  * Avisos de precio de un scrap: lista, alta y borrado. El umbral se envía como
@@ -15,55 +15,96 @@ import { formatDate, formatPrice } from '../../core/format';
   template: `
     <section class="card" aria-label="Avisos de precio">
       <h2>Avisos de precio</h2>
-      <p class="small muted">Recibirá un aviso de Telegram cuando el precio de interés cruce el umbral. Como mucho uno por cruce y por periodo de enfriamiento.</p>
-
-      @if (alerts().length === 0) {
-        <p class="muted small">Sin avisos configurados.</p>
-      }
-      <ul class="rules">
-        @for (a of alerts(); track a.id) {
-          <li class="row">
-            <span>{{ a.direction === 'below' ? 'Baja de' : 'Sube a' }} <strong>{{ fmt(a.threshold) }}</strong></span>
-            <span class="pill" [class.on]="a.enabled">{{ a.enabled ? 'Activo' : 'Pausado' }}</span>
-            <span class="muted small">enfriamiento {{ a.cooldown_hours }} h{{ a.last_triggered_at ? ' · último aviso ' + formatDate(a.last_triggered_at) : '' }}</span>
-            <button type="button" class="ghost danger" (click)="remove(a.id)">Borrar aviso</button>
+      <ul>
+        @for (a of rules(); track a.id) {
+          <li>
+            <div>
+              <p><strong>{{ a.name }}</strong> {{ a.direction === 'below' ? 'baja de' : 'sube de' }} <strong>{{ fmt(a.threshold) }}</strong></p>
+              <p class="muted small">{{ a.enabled ? a.distance : 'En pausa' }}{{ a.last_triggered_at ? ' · último aviso ' + formatWhen(a.last_triggered_at) : '' }}</p>
+            </div>
+            <button type="button" class="btn quiet danger" (click)="remove(a.id)" [attr.aria-label]="'Borrar el aviso de ' + a.name">Borrar</button>
           </li>
+        } @empty {
+          <li class="muted">Sin avisos. Añada uno y recibirá un mensaje de Telegram cuando el precio cruce el umbral.</li>
         }
       </ul>
 
-      <form [formGroup]="form" (ngSubmit)="add()" class="row" aria-label="Nuevo aviso">
-        <select formControlName="direction" aria-label="Dirección">
-          <option value="below">avisar si baja de</option>
-          <option value="above">avisar si sube de</option>
-        </select>
-        <input type="number" step="any" formControlName="threshold" placeholder="umbral" aria-label="Umbral" />
-        <input type="number" formControlName="cooldown_hours" min="0" max="8760" aria-label="Enfriamiento en horas" />
-        <button type="submit" [disabled]="form.invalid || busy()">Añadir aviso</button>
+      <form [formGroup]="form" (ngSubmit)="add()" aria-label="Nuevo aviso">
+        @if (series().length > 1) {
+          <label class="wide">Precio
+            <select formControlName="field_id">
+              @for (s of series(); track s.field.id) { <option [ngValue]="s.field.id">{{ s.field.name }}</option> }
+            </select>
+          </label>
+        }
+        <label>Avisar si
+          <select formControlName="direction">
+            <option value="below">baja de</option>
+            <option value="above">sube de</option>
+          </select>
+        </label>
+        <label>Umbral{{ currency() ? ' (' + currency() + ')' : '' }}<input type="number" step="any" inputmode="decimal" formControlName="threshold" /></label>
+        <label class="wide">Horas mínimas entre avisos<input type="number" formControlName="cooldown_hours" min="0" max="8760" /></label>
+        <button type="submit" class="btn" [disabled]="form.invalid || busy()">Añadir aviso</button>
       </form>
       @if (error()) { <p class="error small" role="alert">{{ error() }}</p> }
     </section>
+  `,
+  styles: `
+    li { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .5rem 0; border-top: 1px solid var(--hair); }
+    li:first-child { border-top: 0; padding-top: 0; }
+    form { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; padding-top: 1.1rem; border-top: 1px solid var(--hair); }
+    .wide, form .btn { grid-column: 1 / -1; }
+    form .btn { justify-self: start; }
   `,
 })
 export class AlertsPanelComponent implements OnInit {
   readonly scrapId = input.required<number>();
   readonly separator = input<',' | '.'>(',');
   readonly currency = input<string | null>(null);
+  /** Campos de precio del scrap, para elegir cuál se vigila y decir cuánto le falta. */
+  readonly series = input<FieldSeries[]>([]);
+  readonly mainId = input<number | null>(null);
+  /** Reglas vigentes, cada vez que se cargan. */
+  readonly changed = output<AlertRule[]>();
 
   private readonly api = inject(ApiService);
   private readonly fb = inject(FormBuilder);
   readonly alerts = signal<AlertRule[]>([]);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
-  readonly formatDate = formatDate;
+  readonly formatWhen = formatWhen;
+
+  readonly rules = computed(() =>
+    this.alerts().map((a) => {
+      const s = this.series().find((x) => x.field.id === a.field_id);
+      return { ...a, name: s?.field.name ?? 'El precio', distance: this.distance(a, s?.last ?? null) };
+    }),
+  );
 
   readonly form = this.fb.nonNullable.group({
+    field_id: [null as number | null],
     direction: ['below' as 'below' | 'above'],
     threshold: [null as number | null, [Validators.required]],
     cooldown_hours: [24, [Validators.required, Validators.min(0), Validators.max(8760)]],
   });
 
+  constructor() {
+    // Por defecto se propone el precio de interés, sin pisar lo que ya se haya elegido.
+    effect(() => {
+      const id = this.mainId();
+      if (id !== null && this.form.controls.field_id.value === null) this.form.controls.field_id.setValue(id);
+    });
+  }
+
   fmt(v: number): string {
     return formatPrice(v, this.separator(), this.currency());
+  }
+
+  private distance(a: AlertRule, last: number | null): string {
+    if (last === null) return 'Vigilando';
+    const left = a.direction === 'below' ? last - a.threshold : a.threshold - last;
+    return left > 0 ? `Faltan ${this.fmt(left)}` : 'El precio ya ha cruzado el umbral';
   }
 
   async ngOnInit(): Promise<void> {
@@ -73,6 +114,7 @@ export class AlertsPanelComponent implements OnInit {
   async reload(): Promise<void> {
     const res = await firstValueFrom(this.api.listAlerts(this.scrapId()));
     this.alerts.set(res.alerts);
+    this.changed.emit(res.alerts);
   }
 
   async add(): Promise<void> {
@@ -86,6 +128,7 @@ export class AlertsPanelComponent implements OnInit {
     try {
       await firstValueFrom(this.api.createAlert({
         scrap_id: this.scrapId(),
+        ...(v.field_id === null ? {} : { field_id: v.field_id }),
         direction: v.direction,
         threshold: v.threshold,
         cooldown_hours: v.cooldown_hours,

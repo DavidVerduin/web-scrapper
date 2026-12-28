@@ -32,7 +32,6 @@ Descartado:
 |---|---|
 | Avisar por bajada en porcentaje o por mínimo histórico, además del umbral fijo | Pequeño |
 | Segundo canal de aviso que no dependa de la VPN | Pequeño |
-| Una línea por campo en el gráfico; hoy solo muestra uno, y la etiqueta del máximo se pisa con la del eje | Pequeño |
 | Distinguir «sin disponibilidad» de «error» | Medio |
 | Comparar la misma búsqueda en varias webs o fechas | Medio |
 | Leer datos estructurados de la página (JSON-LD) | Medio |

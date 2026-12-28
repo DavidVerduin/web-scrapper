@@ -81,8 +81,38 @@ test('scrap sin campo de precio: resumen vacío sin error', () => {
 
 test('serie: un punto por ejecución correcta con su precio más bajo, en orden cronológico', () => {
   const env = seed();
+  const [serie, ...rest] = buildSeries(env.db, env.scrap());
+  assert.equal(rest.length, 0);
+  assert.equal(serie.field.name, 'precio');
+  assert.deepEqual(serie.points.map((p) => p.value), [80, 90]);
+  assert.deepEqual([serie.last, serie.min, serie.max], [90, 80, 120]);
+  env.db.close();
+});
+
+test('serie: una por campo de precio, en el orden del scrap y sin mezclar valores (#14)', () => {
+  const env = seed();
+  const second = env.db.prepare("INSERT INTO scrap_fields (scrap_id, name, selector, value_type) VALUES (?, 'con envío', '.e', 'price')").run(env.scrapId).lastInsertRowid;
+  env.db.prepare("INSERT INTO scrap_fields (scrap_id, name, selector, value_type) VALUES (?, 'nombre', '.n', 'text')").run(env.scrapId);
+  // Sólo la primera ejecución trae el segundo precio: en la última no hay dato.
+  const item = env.db.prepare('SELECT id FROM scraped_items ORDER BY id LIMIT 1').get().id;
+  env.db.prepare("INSERT INTO item_values (item_id, field_id, raw_text, numeric_value) VALUES (?, ?, '105 €', 105)").run(item, second);
   const series = buildSeries(env.db, env.scrap());
-  assert.deepEqual(series.map((p) => p.value), [80, 90]);
+  assert.deepEqual(series.map((s) => s.field.name), ['precio', 'con envío']);
+  assert.deepEqual(series[1].points.map((p) => p.value), [105]);
+  assert.equal(series[1].last, null, 'el último es el de la última ejecución, no el último que hubo');
+  assert.equal(series[1].min, 105);
+  env.db.close();
+});
+
+test('serie: con más ejecuciones que el máximo se conservan las más recientes', () => {
+  const env = seed();
+  assert.deepEqual(buildSeries(env.db, env.scrap(), 1)[0].points.map((p) => p.value), [90]);
+  env.db.close();
+});
+
+test('scrap sin campo de precio: no hay series', () => {
+  const env = seed({ withPriceField: false });
+  assert.deepEqual(buildSeries(env.db, env.scrap()), []);
   env.db.close();
 });
 

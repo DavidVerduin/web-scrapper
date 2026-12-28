@@ -189,3 +189,9 @@ export function checkCron(expr: string | null | undefined, now: Date = new Date(
   if (shortest < MIN_INTERVAL_MS) return { ok: false, error: 'el intervalo mínimo es de 5 minutos' };
   return { ok: true, nextRun };
 }
+
+/** Próxima ejecución de una expresión guardada, o null si no hay programación. */
+export function nextRun(expr: string | null, now: Date = new Date()): string | null {
+  const check = checkCron(expr, now);
+  return check.ok ? (check.nextRun?.toISOString() ?? null) : null;
+}

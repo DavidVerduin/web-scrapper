@@ -5,8 +5,8 @@ Gestor de scraps web con interfaz propia. Defines una URL, los pasos de navegaci
 ## Qué hace
 - **Define scraps**: URL, pasos de navegación (`follow`, `paginate`) y selectores DOM de los campos a extraer (texto, precio, número).
 - **Programa** ejecuciones recurrentes (cron) y permite habilitar/deshabilitar cada scrap.
-- **Visualiza** los datos: listado bruto, mínimo, máximo y precio de interés. En móvil, una vista resumida; en escritorio, la tabla completa.
-- **Avisa por Telegram** si un precio baja de (o supera) un límite, con enfriamiento para no repetir avisos.
+- **Visualiza** los datos: cuánto vale ahora cada campo de precio, cuándo cambió por última vez y dónde está entre su mínimo y su máximo; un gráfico con una línea por campo y el umbral del aviso; y la tabla con el texto leído. La lista resume cada scrap con su tendencia y su próxima ejecución.
+- **Avisa por Telegram** si el precio que elijas baja de (o supera) un límite, con enfriamiento para no repetir avisos.
 - **Gestiona datos**: borrado de scraps y purga de datos antiguos (retención configurable).
 
 ## Cómo se despliega

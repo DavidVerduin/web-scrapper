@@ -15,117 +15,127 @@ import { ScrapsStore } from '../../core/scraps.store';
   imports: [ReactiveFormsModule, RouterLink],
   template: `
     <header class="page-head">
-      <h1>{{ editId() ? 'Editar scrap' : 'Nuevo scrap' }}</h1>
-      <a class="button ghost" routerLink="/scraps">Volver</a>
+      <div><h1>{{ editId() ? 'Editar scrap' : 'Nuevo scrap' }}</h1></div>
+      <a class="btn" [routerLink]="editId() ? ['/scraps', editId()] : ['/scraps']">Volver</a>
     </header>
 
     <form [formGroup]="form" (ngSubmit)="save()" class="stack">
-      <section class="card grid-2">
-        <label>Nombre<input formControlName="name" /></label>
-        <label>URL inicial<input formControlName="start_url" type="url" placeholder="https://" /></label>
-        <div class="stack" data-testid="schedule-block">
-          <label>Programación
-            <select formControlName="schedule" data-testid="schedule-preset">
-              @for (p of presets; track p.key) { <option [value]="p.key">{{ p.label }}</option> }
-            </select>
-          </label>
-          @if (mode === 'daily') {
-            <label>Hora de ejecución
-              <select formControlName="daily_hour" data-testid="schedule-hour">
-                @for (h of hours; track h) { <option [ngValue]="h">{{ pad(h) }}:00</option> }
-              </select>
-            </label>
-          }
-          @if (mode === 'custom') {
-            <label>Expresión cron (minuto hora día mes día-de-la-semana, mínimo 5 min)
-              <input formControlName="cron_expression" data-testid="schedule-cron" placeholder="0 */2 * * *" aria-describedby="schedule-status" />
-            </label>
-          }
-          <p id="schedule-status" class="small" data-testid="schedule-status" [class.error]="!scheduleStatus().ok">{{ scheduleText() }}</p>
+      <section class="card">
+        <h2>Qué leer</h2>
+        <div class="grid-2">
+          <label>Nombre<input formControlName="name" /></label>
+          <label>URL inicial<input formControlName="start_url" type="url" placeholder="https://" /></label>
         </div>
-        <label class="check"><input type="checkbox" formControlName="enabled" /> Habilitado</label>
-        <label>Días de retención<input type="number" formControlName="retention_days" min="1" max="3650" /></label>
-        <label>Pausa entre peticiones (ms)<input type="number" formControlName="request_delay_ms" min="0" max="60000" /></label>
-        <label>Separador decimal de precios
-          <select formControlName="price_decimal_separator"><option value=",">coma (1.234,56)</option><option value=".">punto (1,234.56)</option></select>
-        </label>
-        <label>Moneda<input formControlName="currency" maxlength="10" placeholder="EUR" /></label>
       </section>
 
-      @if (!editId()) {
-        <section class="card notice" aria-label="Aviso legal">
-          <h2>Antes de guardar</h2>
-          <p class="small">Usted es responsable del uso que haga de las webs: revise su <code>robots.txt</code> y sus términos de uso. La aplicación no evita captchas ni protecciones.</p>
-          <label class="check"><input type="checkbox" formControlName="acceptTerms" /> He revisado robots.txt y los términos de uso de esta web</label>
-        </section>
-      }
+      <section class="card">
+        <h2>Cuándo</h2>
+        <div class="stack" data-testid="schedule-block">
+          <div class="grid-2">
+            <label>Programación
+              <select formControlName="schedule" data-testid="schedule-preset">
+                @for (p of presets; track p.key) { <option [value]="p.key">{{ p.label }}</option> }
+              </select>
+            </label>
+            @if (mode === 'daily') {
+              <label>Hora de ejecución
+                <select formControlName="daily_hour" data-testid="schedule-hour">
+                  @for (h of hours; track h) { <option [ngValue]="h">{{ pad(h) }}:00</option> }
+                </select>
+              </label>
+            }
+            @if (mode === 'custom') {
+              <label>Expresión cron (mínimo 5 min)
+                <input formControlName="cron_expression" data-testid="schedule-cron" placeholder="0 */2 * * *" aria-describedby="schedule-status" />
+              </label>
+            }
+          </div>
+          <p id="schedule-status" class="small muted" data-testid="schedule-status" [class.error]="!scheduleStatus().ok">{{ scheduleText() }}</p>
+        </div>
+        <label class="check"><input type="checkbox" formControlName="enabled" /> Habilitado: se ejecuta según la programación</label>
+      </section>
 
       <section class="card">
         <div class="section-head">
           <h2>Pasos de navegación</h2>
-          <button type="button" class="ghost" (click)="addStep()">Añadir paso</button>
+          <button type="button" class="btn" (click)="addStep()">Añadir paso</button>
         </div>
-        <p class="muted small">follow: sigue enlaces que casen con el selector. paginate: sigue el enlace "siguiente" hasta max_pages páginas.</p>
         @for (s of steps.controls; track $index) {
-          <div class="row" [formGroup]="asGroup(s)">
-            <select formControlName="action" aria-label="Acción">
-              <option value="paginate">paginate</option>
-              <option value="follow">follow</option>
-            </select>
-            <input formControlName="selector" placeholder="a.next" aria-label="Selector del paso" />
-            <input type="number" formControlName="max_pages" min="1" max="500" aria-label="Máximo de páginas" />
-            <button type="button" class="ghost danger" (click)="steps.removeAt($index)">Quitar</button>
+          <div class="item" role="group" [attr.aria-label]="'Paso ' + ($index + 1)" [formGroup]="asGroup(s)">
+            <div class="item-head"><h3>Paso {{ $index + 1 }}</h3><button type="button" class="btn quiet danger" (click)="steps.removeAt($index)">Quitar</button></div>
+            <label>Acción
+              <select formControlName="action">
+                <option value="paginate">Pasar página</option>
+                <option value="follow">Entrar en enlaces</option>
+              </select>
+            </label>
+            <label class="grow">Selector del enlace<input formControlName="selector" [placeholder]="asGroup(s).value.action === 'follow' ? '.producto a' : 'a.next'" /></label>
+            <label>Máximo de páginas<input type="number" formControlName="max_pages" min="1" max="500" /></label>
           </div>
         } @empty {
-          <p class="muted small">Sin pasos: sólo se lee la URL inicial.</p>
+          <p class="muted small">Sin pasos solo se lee la URL inicial. Añada uno para entrar en los enlaces de un listado o para pasar de página.</p>
         }
       </section>
 
       <section class="card">
         <div class="section-head">
           <h2>Campos a extraer</h2>
-          <button type="button" class="ghost" (click)="addField()">Añadir campo</button>
+          <button type="button" class="btn" (click)="addField()">Añadir campo</button>
         </div>
-        <p class="muted small">El item i toma la coincidencia i de cada selector. Marque un campo como clave para identificar el producto entre ejecuciones.</p>
+        <p class="muted small">Si la página tiene varios productos, el primero toma la primera coincidencia de cada selector, y así sucesivamente. La clave los identifica entre ejecuciones; el precio de interés es el que se destaca.</p>
         @for (f of fields.controls; track $index) {
-          <div class="field-block" [formGroup]="asGroup(f)">
-            <div class="row">
-              <input formControlName="name" placeholder="nombre" aria-label="Nombre del campo" />
-              <input formControlName="selector" placeholder=".precio" aria-label="Selector del campo" />
-              <input formControlName="attribute" placeholder="textContent" aria-label="Atributo" />
-              <select formControlName="value_type" aria-label="Tipo">
+          <div class="item" role="group" [attr.aria-label]="'Campo ' + ($index + 1)" [formGroup]="asGroup(f)">
+            <div class="item-head"><h3>Campo {{ $index + 1 }}</h3><button type="button" class="btn quiet danger" (click)="fields.removeAt($index)">Quitar</button></div>
+            <label>Nombre<input formControlName="name" placeholder="Precio" /></label>
+            <label class="grow">Selector<input formControlName="selector" placeholder=".precio" /></label>
+            <label>Atributo<input formControlName="attribute" placeholder="textContent" /></label>
+            <label>Tipo
+              <select formControlName="value_type">
                 <option value="text">texto</option>
                 <option value="price">precio</option>
                 <option value="number">número</option>
               </select>
-            </div>
-            <div class="row">
-              <label class="check"><input type="checkbox" formControlName="is_item_key" /> Clave del item</label>
+            </label>
+            <div class="options">
+              <label class="check"><input type="checkbox" formControlName="is_item_key" /> Clave</label>
               <label class="check"><input type="checkbox" formControlName="is_price_of_interest" /> Precio de interés</label>
-              <button type="button" class="ghost danger" (click)="fields.removeAt($index)">Quitar campo</button>
             </div>
           </div>
         }
       </section>
 
-      @if (errors().length) {
-        <ul class="error card" role="alert">
-          @for (e of errors(); track e.field) { <li><code>{{ e.field }}</code>: {{ e.message }}</li> }
-        </ul>
+      <section class="card">
+        <h2>Formato y conservación</h2>
+        <div class="grid-2">
+          <label>Moneda<input formControlName="currency" maxlength="10" placeholder="EUR" /></label>
+          <label>Separador decimal de precios
+            <select formControlName="price_decimal_separator"><option value=",">coma (1.234,56)</option><option value=".">punto (1,234.56)</option></select>
+          </label>
+          <label>Días de retención<input type="number" formControlName="retention_days" min="1" max="3650" /></label>
+          <label>Pausa entre peticiones (ms)<input type="number" formControlName="request_delay_ms" min="0" max="60000" /></label>
+        </div>
+      </section>
+
+      @if (!editId()) {
+        <section class="card" aria-label="Aviso legal">
+          <h2>Antes de guardar</h2>
+          <p class="small muted">Usted es responsable del uso que haga de las webs: revise su <code>robots.txt</code> y sus términos de uso. La aplicación no evita captchas ni protecciones.</p>
+          <label class="check"><input type="checkbox" formControlName="acceptTerms" /> He revisado robots.txt y los términos de uso de esta web</label>
+        </section>
       }
 
       @if (testResult(); as t) {
         <section class="card" aria-label="Resultado de la prueba">
-          <h2>Prueba: {{ t.itemsCount }} items en {{ t.pagesFetched }} página(s)</h2>
+          <h2>Prueba: {{ t.itemsCount }} {{ t.itemsCount === 1 ? 'resultado' : 'resultados' }} en {{ t.pagesFetched }} {{ t.pagesFetched === 1 ? 'página' : 'páginas' }}</h2>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Clave</th><th>Página</th>@for (k of sampleKeys(t); track k) { <th>{{ k }}</th> }</tr></thead>
+              <thead><tr>@for (k of sampleKeys(t); track k) { <th>{{ k }}</th> }<th>Clave</th><th>Página</th></tr></thead>
               <tbody>
                 @for (row of t.sample; track $index) {
                   <tr>
-                    <td>{{ row.itemKey ?? '—' }}</td>
-                    <td class="small url">{{ row.sourceUrl }}</td>
                     @for (k of sampleKeys(t); track k) { <td>{{ row.values[k]?.raw ?? '—' }}</td> }
+                    <td>{{ row.itemKey ?? '—' }}</td>
+                    <td class="small url muted" [title]="row.sourceUrl">{{ row.sourceUrl }}</td>
                   </tr>
                 }
               </tbody>
@@ -134,11 +144,28 @@ import { ScrapsStore } from '../../core/scraps.store';
         </section>
       }
 
-      <div class="actions">
-        <button type="button" class="ghost" (click)="test()" [disabled]="busy()">Probar sin guardar</button>
-        <button type="submit" [disabled]="busy()">Guardar</button>
+      <div class="bar">
+        @if (errors().length) {
+          <ul class="error" role="alert">
+            @for (e of errors(); track e.field) { <li><code>{{ e.field }}</code>: {{ e.message }}</li> }
+          </ul>
+        }
+        <div class="actions">
+          <button type="submit" class="btn primary" [disabled]="busy()">Guardar</button>
+          <button type="button" class="btn" (click)="test()" [disabled]="busy()">{{ busy() ? 'Un momento…' : 'Probar sin guardar' }}</button>
+        </div>
       </div>
     </form>
+  `,
+  styles: `
+    .item { display: flex; flex-wrap: wrap; gap: .8rem; align-items: end; padding-top: .8rem; border-top: 1px solid var(--hair); }
+    .item > * { flex: 1 1 130px; }
+    .item > .grow { flex: 3 1 260px; }
+    .item > .item-head, .item > .options { flex: 1 1 100%; }
+    .item-head { display: flex; align-items: center; justify-content: space-between; }
+    .options { display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
+    .bar { position: sticky; bottom: 0; z-index: 2; display: grid; gap: .7rem; padding: .9rem 0; background: var(--bg); border-top: 1px solid var(--hair); }
+    @media (max-width: 767px) { .bar { bottom: calc(64px + env(safe-area-inset-bottom)); } }
   `,
 })
 export class ScrapFormComponent implements OnInit {
