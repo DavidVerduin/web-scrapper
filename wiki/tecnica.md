@@ -20,6 +20,8 @@ Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md`
 | Retención: se borran items con `captured_at < now − retention_days` | El dato justo en el límite se conserva. |
 | Token del bot en `.env`, no en BD | Secretos fuera de datos y de git. |
 | `TZ` definida en el compose (T18) | Los crons corren en hora local. |
+| Máximo de 15 MB por página (#5) | Frenar páginas desmedidas sin dejar fuera las reales, que pasan de 6 MB. |
+| Un único reintento, al minuto, si no hay ningún resultado (#5) | Hay sitios que a veces responden 200 sin el contenido. |
 | Rate limit de login (429 + `Retry-After`) | Frenar fuerza bruta. |
 | Salida solo por proxy de gluetun; diagnóstico de IP al arrancar (T10) | Garantizar que el tráfico sale por la VPN. |
 

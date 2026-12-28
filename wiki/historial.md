@@ -4,6 +4,7 @@ Un bloque por cambio. A partir del flujo nuevo, cada entrada enlaza su PR y sus 
 
 | Fecha | Tarea | Cambio | PR / commit | Tokens |
 |---|---|---|---|---|
+| 2026-12-28 | #5 | El límite de tamaño por página pasa de 5 a 15 MB (la de Meliá ocupa más de 6) y una ejecución sin resultados se reintenta una vez al minuto | rama `fix/5-paginas-grandes` | — |
 | 2026-12-28 | #3 | Seguridad: contraseña de 12 caracteres o más y orden para cambiarla, comprobación de a dónde apunta cada nombre, cabeceras, origen y contenedor sin privilegios | rama `fix/3-seguridad` | — |
 | 2026-12-23 | T25 | Aviso por Telegram cuando una ejecución programada falla o deja sin precio un campo vigilado | rama `feat/T25-aviso-fallos` | — |
 | 2026-12-22 | T24 | Ante un HTTP 403 se reintenta una vez con cabeceras de navegador y el error identifica quién bloquea. Sustituye el criterio de T23 de no reintentar | rama `fix/T24-http-403` | — |

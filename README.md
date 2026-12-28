@@ -99,7 +99,8 @@ histórico ni en el resumen. Motivos habituales:
 | `acceso denegado por el sitio (HTTP 403) …` | El sitio rechaza la lectura automatizada. Antes de fallar, la aplicación ya ha reintentado una vez con las cabeceras de un navegador; el mensaje indica si también falló y quién bloquea (Akamai, Cloudflare…). No resuelve CAPTCHA ni desafíos. | Espaciar las ejecuciones, usar una fuente o API autorizada, o contactar con el titular del sitio. |
 | `HTTP 404 al leer …`, `HTTP 500 al leer …` | La página no existe o el servidor respondió con error. | Revisar la URL inicial y los pasos de navegación; reintentar más tarde. |
 | `fetch failed`, mensajes de tiempo agotado | Error de red o de conexión, también por la salida VPN. | Comprobar la conexión con `scripts/smoke.sh` y reintentar. |
-| `ningún selector devolvió resultados …` | Ninguna página leída coincide con los selectores de los campos. | Revisar los selectores con «Probar sin guardar». |
+| `ningún selector devolvió resultados …` | Ninguna página leída coincide con los selectores de los campos. La ejecución ya lo ha intentado dos veces, con un minuto de espera, por si el sitio respondió sin contenido. El mensaje indica cuánto se ha leído: si es mucho menos de lo habitual, falló el sitio y no los selectores. | Si se repite, revisar los selectores con «Probar sin guardar». |
+| `la página … pasa de 15 MB` | La página, ya descomprimida, supera el tamaño máximo que se analiza. | Usar una página más ligera del mismo sitio. |
 
 El mensaje de HTTP 403 sólo incluye origen y ruta de la página, nunca cookies,
 cabeceras ni parámetros de la URL.

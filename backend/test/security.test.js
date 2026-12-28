@@ -161,8 +161,8 @@ test('una página enorme se corta antes de analizarla', async () => {
   let sent = 0;
   const body = () => new ReadableStream({ pull(c) { sent += 1; c.enqueue(new Uint8Array(1024 * 1024).fill(60)); } });
   const scrap = { start_url: 'https://example.com/', steps: [], fields: [{ selector: 'p', attribute: 'textContent' }], request_delay_ms: 0 };
-  await assert.rejects(crawlScrap(scrap, { fetcher: async () => new Response(body()) }), /pasa de 5 MB/);
-  assert.ok(sent < 10, `se leyeron ${sent} MB`);
+  await assert.rejects(crawlScrap(scrap, { fetcher: async () => new Response(body()) }), /pasa de 15 MB/);
+  assert.ok(sent < 20, `se leyeron ${sent} MB`);
 });
 
 test('el contenedor va sin privilegios, con límites y solo en IPv4', () => {
