@@ -59,6 +59,11 @@ en un campo con aviso, el bot envía un mensaje con el motivo. Es un único mens
 por racha: no se repite hasta que el scrap se recupera y vuelve a fallar. Si el
 mensaje no se puede enviar, se reintenta en la siguiente ejecución fallida.
 
+### Avisos de precio sin enviar
+
+Si Telegram o la VPN no responden cuando se cruza un precio, el aviso queda pendiente y se
+reintenta cada 10 minutos durante 24 horas, indicando cuándo se detectó.
+
 ## Operación
 
 - **Copia de seguridad** (en caliente, con WAL):
@@ -102,8 +107,13 @@ histórico ni en el resumen. Motivos habituales:
 | `ningún selector devolvió resultados …` | Ninguna página leída coincide con los selectores de los campos. La ejecución ya lo ha intentado dos veces, con un minuto de espera, por si el sitio respondió sin contenido. El mensaje indica cuánto se ha leído: si es mucho menos de lo habitual, falló el sitio y no los selectores. | Si se repite, revisar los selectores con «Probar sin guardar». |
 | `la página … pasa de 15 MB` | La página, ya descomprimida, supera el tamaño máximo que se analiza. | Usar una página más ligera del mismo sitio. |
 
-El mensaje de HTTP 403 sólo incluye origen y ruta de la página, nunca cookies,
+Los mensajes de error sólo incluyen origen y ruta de la página, nunca cookies,
 cabeceras ni parámetros de la URL.
+
+Una ejecución cortada por un reinicio del servicio queda en `error` al volver a arrancar.
+
+Si el texto de un campo de precio tiene más de un número (`Antes 50 € Ahora 40 €`), se
+guarda el texto sin precio: hay que afinar el selector para que coja sólo el que interesa.
 
 ## Variables de entorno
 

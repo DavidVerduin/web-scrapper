@@ -27,10 +27,11 @@ function setupAlerts({ withToken = true, botStatus = 200, nowMs = Date.parse('20
   ensureAdmin(db, { username: 'admin', password: 'clave-de-prueba' }, silentLog);
 
   const sent = [];
+  const botState = { status: botStatus };
   const bot = async (url, init) => {
     sent.push(JSON.parse(init.body));
-    if (botStatus !== 200) {
-      return new Response(JSON.stringify({ ok: false, description: 'Bad Request: chat not found' }), { status: botStatus });
+    if (botState.status !== 200) {
+      return new Response(JSON.stringify({ ok: false, description: 'Bad Request: chat not found' }), { status: botState.status });
     }
     return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 });
   };
@@ -65,7 +66,7 @@ function setupAlerts({ withToken = true, botStatus = 200, nowMs = Date.parse('20
     });
 
   return {
-    db, alerts, sent, scrapId, priceField, page, runOnce,
+    db, alerts, sent, bot: botState, scrapId, priceField, page, runOnce,
     advance: (ms) => { t += ms; },
     at: (iso) => { t = Date.parse(iso); },
     close: () => db.close(),

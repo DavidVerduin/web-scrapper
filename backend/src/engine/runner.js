@@ -107,4 +107,17 @@ function recordSkipped(db, scrapId, now = () => new Date()) {
   return insertRun(db, scrapId, 'cron', 'skipped', ts, 'omitido: ejecución anterior aún en curso');
 }
 
-module.exports = { createRunCoordinator, executeRun, recordSkipped, insertRun };
+/**
+ * Cierra como error las ejecuciones que un reinicio dejó a medias. Sólo se
+ * llama al arrancar, cuando no puede haber ninguna en marcha.
+ */
+function closeInterruptedRuns(db, now = () => new Date()) {
+  return db
+    .prepare(
+      `UPDATE scrap_runs SET status = 'error', finished_at = ?, error_message = 'interrumpida: el servicio se reinició durante la ejecución'
+        WHERE status = 'running' RETURNING id AS runId, scrap_id AS scrapId, status`,
+    )
+    .all(now().toISOString());
+}
+
+module.exports = { createRunCoordinator, executeRun, recordSkipped, insertRun, closeInterruptedRuns };

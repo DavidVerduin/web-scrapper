@@ -47,6 +47,25 @@ test('al arrancar, el programador registra sólo los scraps habilitados con cron
   }
 });
 
+test('al arrancar, una ejecución que quedó a medias se cierra como error', () => {
+  const { services, cleanup } = setup();
+  try {
+    const id = insertScrap(services.db, 'cortado', { enabled: 1, cron: '*/10 * * * *' });
+    const run = services.db.prepare("INSERT INTO scrap_runs (scrap_id, status, trigger, started_at) VALUES (?, 'running', 'cron', '2026-01-01T00:00:00Z')").run(id).lastInsertRowid;
+    const job = services.startBackground();
+    try {
+      const row = services.db.prepare('SELECT status, finished_at, error_message FROM scrap_runs WHERE id = ?').get(run);
+      assert.equal(row.status, 'error');
+      assert.ok(row.finished_at);
+      assert.match(row.error_message, /interrumpida/);
+    } finally {
+      services.stopBackground(job);
+    }
+  } finally {
+    cleanup();
+  }
+});
+
 test('al arrancar se programa el job de retención y se detiene al apagar', () => {
   const { services, cleanup } = setup({ RETENTION_JOB_CRON: '15 3 * * *' });
   try {

@@ -4,6 +4,7 @@ const { evaluateRule } = require('./evaluate');
 const { loadScrap } = require('../scraps/repo');
 
 const MAX_REASON = 300;
+const PENDING_MAX_MS = 24 * 60 * 60 * 1000;
 const DIRECTION_TEXT = { below: 'por debajo de', above: 'por encima de' };
 
 /**
@@ -12,6 +13,9 @@ const DIRECTION_TEXT = { below: 'por debajo de', above: 'por encima de' };
  * Si Telegram no está configurado (sin token, sin chat o desactivado), la regla
  * se evalúa igualmente y el evento queda registrado con `notify_error`; sólo se
  * omite el envío, con aviso en el log.
+ *
+ * Si el envío falla por algo temporal (VPN o Telegram caídos), el evento queda
+ * `pending` y `retryPending` lo reenvía durante 24 horas.
  */
 function createAlertService({ db, telegram = null, log = console, now = () => new Date(), notifyText = null }) {
   const settingsFor = () =>
@@ -42,17 +46,24 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
       await telegram.sendMessage(settings.chat_id, text);
       return { notified: 1, error: null };
     } catch (err) {
-      return { notified: 0, error: err.message };
+      return { notified: 0, error: err.message, retry: err.retryable !== false };
     }
   }
 
-  function notify(scrap, rule, field, observed) {
+  function notify(scrap, rule, field, observed, detectedAt = null) {
     const currency = scrap.currency ? ` ${scrap.currency}` : '';
     const text = notifyText
       ? notifyText({ scrap, rule, field, observed })
       : `${scrap.name}: ${field.name} = ${observed}${currency} (${DIRECTION_TEXT[rule.direction]} ${rule.threshold}${currency})`;
-    return send(scrap, text);
+    const late = detectedAt
+      ? ` · detectado el ${new Date(detectedAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}`
+      : '';
+    return send(scrap, text + late);
   }
+
+  const saveOutcome = (eventId, outcome) =>
+    db.prepare('UPDATE alert_events SET notified = ?, notify_error = ?, pending = ? WHERE id = ?')
+      .run(outcome.notified, outcome.error, outcome.retry ? 1 : 0, eventId);
 
   /** Motivo por el que la ejecución no sirve para vigilar el precio, o null si todo va bien. */
   function failureReason(runId, scrapId) {
@@ -136,17 +147,48 @@ function createAlertService({ db, telegram = null, log = console, now = () => ne
         .run(rule.id, runId, observed, triggeredAt).lastInsertRowid;
 
       const outcome = await notify(scrap, rule, field, observed);
-      db.prepare('UPDATE alert_events SET notified = ?, notify_error = ? WHERE id = ?')
-        .run(outcome.notified, outcome.error, eventId);
+      saveOutcome(eventId, outcome);
       if (outcome.error) {
-        log.warn(`[alerts] aviso ${rule.id} registrado sin enviar: ${outcome.error}`);
+        log.warn(`[alerts] aviso ${rule.id} registrado sin enviar${outcome.retry ? ' (se reintentará)' : ''}: ${outcome.error}`);
       } else {
         log.info(`[alerts] aviso ${rule.id} enviado (valor ${observed})`);
       }
     }
   }
 
-  return { afterRun, observedValue };
+  let retrying = false;
+
+  /** Reenvía los avisos que no salieron por un fallo temporal. Pasadas 24 horas se dan por perdidos. */
+  async function retryPending() {
+    if (retrying) return;
+    retrying = true;
+    try {
+      const rows = db
+        .prepare(
+          `SELECT e.id AS event_id, e.observed_value, e.triggered_at, a.*
+             FROM alert_events e JOIN price_alerts a ON a.id = e.alert_id
+            WHERE e.pending = 1 AND a.enabled = 1 ORDER BY e.id`,
+        )
+        .all();
+      for (const row of rows) {
+        if (now().getTime() - Date.parse(row.triggered_at) > PENDING_MAX_MS) {
+          db.prepare('UPDATE alert_events SET pending = 0 WHERE id = ?').run(row.event_id);
+          log.warn(`[alerts] aviso ${row.id} sin enviar tras 24 horas: se abandona`);
+          continue;
+        }
+        const scrap = loadScrap(db, row.scrap_id);
+        const field = scrap?.fields.find((f) => f.id === row.field_id);
+        if (!field) continue; // borrado mientras se enviaba otro
+        const outcome = await notify(scrap, row, field, row.observed_value, row.triggered_at);
+        saveOutcome(row.event_id, outcome);
+        if (!outcome.error) log.info(`[alerts] aviso ${row.id} enviado con retraso (valor ${row.observed_value})`);
+      }
+    } finally {
+      retrying = false;
+    }
+  }
+
+  return { afterRun, retryPending, observedValue };
 }
 
 module.exports = { createAlertService };
