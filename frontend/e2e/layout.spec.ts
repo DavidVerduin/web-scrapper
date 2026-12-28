@@ -15,7 +15,7 @@ for (const vp of VIEWPORTS) {
       await seedScrap(request, `Layout ${vp.width}`);
       await page.goto('/login');
       const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      expect(bg).toBe('rgb(13, 13, 13)');
+      expect(bg).toBe('rgb(16, 21, 28)');
       await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 
       await loginThroughUi(page);

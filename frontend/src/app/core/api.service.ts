@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { AlertInput, AlertRule, RawRow, RunRow, Scrap, ScrapDef, ScrapListItem, SeriesPoint, Summary, TelegramSettings, TestResult, User } from './models';
+import { AlertInput, AlertRule, RawRow, RunRow, Scrap, ScrapDef, ScrapListItem, FieldSeries, Summary, TelegramSettings, TestResult, User } from './models';
 
 /** Cliente de la API. Las rutas son relativas: el backend sirve la app y la API en el mismo origen. */
 @Injectable({ providedIn: 'root' })
@@ -42,8 +42,8 @@ export class ApiService {
   summary(id: number): Observable<{ summary: Summary }> {
     return this.http.get<{ summary: Summary }>(`/api/scraps/${id}/summary`);
   }
-  series(id: number): Observable<{ series: SeriesPoint[] }> {
-    return this.http.get<{ series: SeriesPoint[] }>(`/api/scraps/${id}/series`);
+  series(id: number): Observable<{ series: FieldSeries[] }> {
+    return this.http.get<{ series: FieldSeries[] }>(`/api/scraps/${id}/series`);
   }
   rows(id: number): Observable<{ fields: { id: number; name: string; value_type: string }[]; rows: RawRow[] }> {
     return this.http.get<{ fields: { id: number; name: string; value_type: string }[]; rows: RawRow[] }>(`/api/scraps/${id}/rows`);

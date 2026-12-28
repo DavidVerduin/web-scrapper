@@ -16,6 +16,33 @@ function pickPriceField(scrap) {
     || null;
 }
 
+/** Última ejecución correcta del scrap. */
+function lastOkRun(db, scrapId) {
+  return db
+    .prepare("SELECT id, started_at FROM scrap_runs WHERE scrap_id = ? AND status = 'ok' ORDER BY id DESC LIMIT 1")
+    .get(scrapId);
+}
+
+/** Último, mínimo y máximo de un campo. */
+function priceStats(db, scrapId, fieldId, lastRun) {
+  const hist = db
+    .prepare(
+      `SELECT MIN(v.numeric_value) AS min, MAX(v.numeric_value) AS max, COUNT(v.numeric_value) AS n
+         FROM item_values v JOIN scraped_items i ON i.id = v.item_id
+        WHERE i.scrap_id = ? AND v.field_id = ?`,
+    )
+    .get(scrapId, fieldId);
+  const last = lastRun
+    ? db
+      .prepare(
+        `SELECT MIN(v.numeric_value) AS last FROM item_values v JOIN scraped_items i ON i.id = v.item_id
+          WHERE i.run_id = ? AND v.field_id = ?`,
+      )
+      .get(lastRun.id, fieldId).last
+    : null;
+  return { last, min: hist.min, max: hist.max, observations: hist.n };
+}
+
 function buildSummary(db, scrap) {
   const field = pickPriceField(scrap);
   const base = {
@@ -28,40 +55,17 @@ function buildSummary(db, scrap) {
   const runsCount = db
     .prepare("SELECT COUNT(*) AS n FROM scrap_runs WHERE scrap_id = ? AND status = 'ok'")
     .get(scrap.id).n;
-  const hist = db
-    .prepare(
-      `SELECT MIN(v.numeric_value) AS min, MAX(v.numeric_value) AS max, COUNT(v.numeric_value) AS n
-         FROM item_values v JOIN scraped_items i ON i.id = v.item_id
-        WHERE i.scrap_id = ? AND v.field_id = ?`,
-    )
-    .get(scrap.id, field.id);
-  const lastRun = db
-    .prepare("SELECT id, started_at FROM scrap_runs WHERE scrap_id = ? AND status = 'ok' ORDER BY id DESC LIMIT 1")
-    .get(scrap.id);
-  let last = null;
-  if (lastRun) {
-    last = db
-      .prepare(
-        `SELECT MIN(v.numeric_value) AS last FROM item_values v JOIN scraped_items i ON i.id = v.item_id
-          WHERE i.run_id = ? AND v.field_id = ?`,
-      )
-      .get(lastRun.id, field.id).last;
-  }
+  const lastRun = lastOkRun(db, scrap.id);
   return {
     ...base,
     runsCount,
-    observations: hist.n,
-    last,
-    min: hist.min ?? null,
-    max: hist.max ?? null,
+    ...priceStats(db, scrap.id, field.id, lastRun),
     lastRunAt: lastRun ? lastRun.started_at : null,
   };
 }
 
-/** Serie para el gráfico: una entrada por ejecución correcta con el precio más bajo. */
-function buildSeries(db, scrap, limit = 500) {
-  const field = pickPriceField(scrap);
-  if (!field) return [];
+/** Puntos de un campo: el precio más bajo de cada ejecución correcta, en orden cronológico. */
+function buildPoints(db, scrapId, fieldId, limit) {
   return db
     .prepare(
       `SELECT r.id AS runId, r.started_at AS startedAt, MIN(v.numeric_value) AS value, COUNT(v.id) AS points
@@ -73,8 +77,29 @@ function buildSeries(db, scrap, limit = 500) {
         ORDER BY r.id DESC
         LIMIT ?`,
     )
-    .all(field.id, scrap.id, limit)
+    .all(fieldId, scrapId, limit)
     .reverse();
+}
+
+/**
+ * Series para el gráfico: una por campo de precio, en el orden del scrap. El
+ * máximo da para más de un año con dos ejecuciones al día.
+ */
+function buildSeries(db, scrap, limit = 1000) {
+  const lastRun = lastOkRun(db, scrap.id);
+  return scrap.fields
+    .filter((f) => f.value_type === 'price')
+    .map((f) => {
+      const { last, min, max } = priceStats(db, scrap.id, f.id, lastRun);
+      return { field: { id: f.id, name: f.name }, last, min, max, points: buildPoints(db, scrap.id, f.id, limit) };
+    });
+}
+
+/** Precio de la tarjeta de la lista, con sus últimos valores para la línea de tendencia. */
+function buildCardPrice(db, scrap) {
+  const { field, min, last, currency, separator } = buildSummary(db, scrap);
+  const trend = field ? buildPoints(db, scrap.id, field.id, 30).map((p) => p.value) : [];
+  return { field: field ? field.name : null, min, last, currency, separator, trend };
 }
 
 /** Tabla en bruto: todos los items de todas las ejecuciones, más reciente primero. */
@@ -98,4 +123,4 @@ function buildRawRows(db, scrap, limit = 500) {
   });
 }
 
-module.exports = { buildSummary, buildSeries, buildRawRows, pickPriceField };
+module.exports = { buildSummary, buildSeries, buildCardPrice, buildRawRows, pickPriceField };

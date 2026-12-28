@@ -5,7 +5,7 @@ const { validateScrap } = require('./validate');
 const { loadScrap, createScrap, updateScrap, listScraps } = require('./repo');
 const { crawlScrap, ScrapeError } = require('../engine/crawl');
 const { executeRun, insertRun } = require('../engine/runner');
-const { buildSummary, buildSeries, buildRawRows } = require('./data');
+const { buildSummary, buildSeries, buildCardPrice, buildRawRows } = require('./data');
 
 const PROBE_MAX_PAGES = 20;
 const PROBE_SAMPLE = 20;
@@ -23,7 +23,7 @@ const parseId = (raw) => (/^\d+$/.test(raw) ? Number(raw) : null);
  *   GET    /:id/runs         historial de ejecuciones
  *   GET    /:id/runs/:runId/page  página leída por una ejecución sin resultados (texto adjunto)
  *   GET    /:id/summary      mínimo, máximo, último y precio de interés
- *   GET    /:id/series       evolución del precio por ejecución (gráfico)
+ *   GET    /:id/series       evolución de cada campo de precio (gráfico)
  *   GET    /:id/rows         tabla en bruto de todas las ejecuciones
  *   DELETE /:id              borra el scrap y todo lo relacionado (cascada)
  *   POST   /:id/purge        borra los datos de un scrap (requiere confirm: true)
@@ -49,11 +49,7 @@ function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () =>
 
   // Lista con el resumen de precio de cada scrap (para la vista móvil de tarjetas).
   router.get('/', (req, res) => {
-    const scraps = listScraps(db, req.user.id).map((item) => {
-      const full = loadScrap(db, item.id);
-      const sum = buildSummary(db, full);
-      return { ...item, price: { min: sum.min, last: sum.last, currency: sum.currency, separator: sum.separator } };
-    });
+    const scraps = listScraps(db, req.user.id).map((item) => ({ ...item, price: buildCardPrice(db, loadScrap(db, item.id)) }));
     res.json({ scraps });
   });
 

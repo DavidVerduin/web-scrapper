@@ -2,23 +2,23 @@ import { Component, computed, input } from '@angular/core';
 import { formatPrice } from '../../core/format';
 
 /**
- * Tarjeta compacta de mínimo y último precio. Formatea con la moneda y el
+ * Último precio y mínimo de una tarjeta. Formatea con la moneda y el
  * separador decimal del scrap; sin valor muestra un guion.
  */
 @Component({
   selector: 'app-price-summary',
   template: `
-    <dl class="price-summary">
-      <dt class="muted small">Mínimo</dt>
-      <dd class="price">{{ minText() }}</dd>
-      <dt class="muted small">Último</dt>
-      <dd class="price">{{ lastText() }}</dd>
+    <dl>
+      <div class="last"><dt>Último</dt><dd class="num">{{ lastText() }}</dd></div>
+      <div><dt>Mínimo</dt><dd class="num">{{ minText() }}</dd></div>
     </dl>
   `,
   styles: `
-    .price-summary { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; }
-    .price-summary dt { align-self: center; }
-    .price-summary dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+    dl { display: grid; gap: .3rem; }
+    div { display: flex; align-items: baseline; gap: .6rem; }
+    dt { color: var(--muted); font-size: .9rem; min-width: 3.6rem; }
+    dd { font-variant-numeric: tabular-nums; font-size: 1.05rem; }
+    .last dd { font-size: 1.6rem; }
   `,
 })
 export class PriceSummaryComponent {

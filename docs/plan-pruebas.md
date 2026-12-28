@@ -156,11 +156,11 @@ Los casos marcados como **[Ejecutar]** son los que haces tú. Anota en la column
 
 | # | Paso | Resultado esperado | Resultado |
 |---|---|---|---|
-| V1 | Detalle de un scrap con ejecuciones (1366×768 o el navegador de escritorio). | Cuatro tarjetas: último, mínimo, máximo y número de ejecuciones. | |
-| V2 | Mismo detalle. | Gráfico de evolución: al pasar el ratón por la línea aparece un tooltip con el precio y la fecha. Las etiquetas Mín y Máx aparecen en su punto. | |
+| V1 | Detalle de un scrap con ejecuciones (1366×768 o el navegador de escritorio). | Una fila por campo de precio: valor actual, último cambio con su fecha y, si ha variado, su posición entre el mínimo y el máximo. | |
+| V2 | Mismo detalle. | Una línea por campo de precio. Al pasar el ratón, o con las flechas del teclado, un recuadro muestra la fecha y todos los precios de esa lectura. Pulsar el nombre de un campo oculta o muestra su línea. | |
 | V3 | Con 1 sola ejecución correcta. | El gráfico dice que hacen falta al menos dos ejecuciones. | |
 | V4 | Tabla "Datos en bruto". | Todas las ejecuciones con fecha, clave, página y valores. | |
-| V5 | **[Ejecutar]** Abre la aplicación en un móvil (o en DevTools con 360×740). | Barra inferior en lugar de barra lateral. Las tarjetas de la lista muestran **Mínimo** y **Último** sin entrar al detalle. | |
+| V5 | **[Ejecutar]** Abre la aplicación en un móvil (o en DevTools con 360×740). | Barra inferior en lugar de la superior. Las tarjetas de la lista muestran **Mínimo** y **Último** sin entrar al detalle. | |
 | V6 | En móvil, abre el detalle y desplaza la tabla en bruto. | La tabla se desplaza dentro de su recuadro; la página no se desplaza a los lados. | |
 | V7 | Colores. | Fondo oscuro en toda la aplicación; el texto se lee bien. | |
 | V8 | Gira el móvil a horizontal. | No aparece scroll horizontal en la página. | |

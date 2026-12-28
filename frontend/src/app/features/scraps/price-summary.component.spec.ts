@@ -16,13 +16,13 @@ describe('PriceSummaryComponent', () => {
   it('formatea con coma decimal y la moneda del scrap', () => {
     const el = render({ min: 80, last: 1234.5, separator: ',', currency: 'EUR' });
     const values = [...el.querySelectorAll('dd')].map((d) => d.textContent?.trim());
-    expect(values).toEqual(['80,00 EUR', '1.234,50 EUR']);
+    expect(values).toEqual(['1.234,50 EUR', '80,00 EUR']);
   });
 
   it('formatea con punto decimal cuando el scrap lo usa', () => {
     const el = render({ min: 80, last: 1234.5, separator: '.', currency: 'USD' });
     const values = [...el.querySelectorAll('dd')].map((d) => d.textContent?.trim());
-    expect(values).toEqual(['80.00 USD', '1,234.50 USD']);
+    expect(values).toEqual(['1,234.50 USD', '80.00 USD']);
   });
 
   it('sin datos muestra guiones, no ceros', () => {
