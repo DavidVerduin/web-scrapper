@@ -110,6 +110,9 @@ histórico ni en el resumen. Motivos habituales:
 Los mensajes de error sólo incluyen origen y ruta de la página, nunca cookies,
 cabeceras ni parámetros de la URL.
 
+Cuando ningún selector da resultados se guarda la página leída. En el detalle del scrap,
+«Descargar página» la baja como texto. Se conservan las 3 últimas de cada scrap.
+
 Una ejecución cortada por un reinicio del servicio queda en `error` al volver a arrancar.
 
 Si el texto de un campo de precio tiene más de un número (`Antes 50 € Ahora 40 €`), se

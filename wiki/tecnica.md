@@ -6,7 +6,7 @@
 - Contenedor: Dockerfile multi-etapa (web → deps → runtime), usuario no root, `HEALTHCHECK` en `/api/health`, datos en el volumen `/data`.
 
 ## Modelo de datos
-Tablas: `users`, `telegram_settings`, `scraps`, `scrap_steps`, `scrap_fields`, `scrap_runs`, `scraped_items`, `item_values`, `price_alerts`, `alert_events`. Borrar un scrap borra en cascada todo lo suyo (`PRAGMA foreign_keys = ON`).
+Tablas: `users`, `telegram_settings`, `scraps`, `scrap_steps`, `scrap_fields`, `scrap_runs`, `scraped_items`, `item_values`, `price_alerts`, `alert_events`, `failed_pages`. Borrar un scrap borra en cascada todo lo suyo (`PRAGMA foreign_keys = ON`).
 Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md` del repo.
 
 ## Decisiones (ADR resumidos)
@@ -24,6 +24,7 @@ Diagrama ER y reglas de integridad: ver el fichero fuente `docs/modelo-datos.md`
 | Un único reintento, al minuto, si no hay ningún resultado (#5) | Hay sitios que a veces responden 200 sin el contenido. |
 | Con más de un número en el texto no hay precio (#7) | Mejor un hueco con el texto original que un precio inventado. |
 | Avisos pendientes en BD, reintento cada 10 min durante 24 h (#7) | Telegram sale por la VPN: si cae, el aviso no se pierde aunque se reinicie el servicio. |
+| La página de una ejecución fallida se descarga como texto adjunto, nunca como HTML (#9) | Es contenido de otra web: abierta dentro de la aplicación podría actuar con la sesión del usuario. |
 | Rate limit de login (429 + `Retry-After`) | Frenar fuerza bruta. |
 | Salida solo por proxy de gluetun; diagnóstico de IP al arrancar (T10) | Garantizar que el tráfico sale por la VPN. |
 

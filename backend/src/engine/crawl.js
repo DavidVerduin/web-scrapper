@@ -15,8 +15,13 @@ class ScrapeError extends Error {
   }
 }
 
-/** La lectura funcionó, pero ningún campo encontró nada. */
-class NoResultsError extends ScrapeError {}
+/** La lectura funcionó, pero ningún campo encontró nada. `html` es la última página leída. */
+class NoResultsError extends ScrapeError {
+  constructor(message, html) {
+    super(message);
+    this.html = html;
+  }
+}
 
 /** Lee el cuerpo sin pasar de un tamaño: una página enorme bloquearía el análisis o agotaría la memoria. */
 async function readPage(res, url) {
@@ -91,6 +96,7 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
   const documents = new Map(); // url -> cheerio root
   let requests = 0;
   let bytesRead = 0;
+  let lastHtml = '';
 
   const loadPage = async (url) => {
     if (documents.has(url)) return documents.get(url);
@@ -113,6 +119,7 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
     if (!res.ok) throw new ScrapeError(`HTTP ${res.status} al leer ${safePath(url)}`);
     const html = await readPage(res, url);
     bytesRead += Buffer.byteLength(html);
+    lastHtml = html;
     const $ = cheerio.load(html);
     documents.set(url, $);
     return $;
@@ -169,7 +176,7 @@ async function crawlScrap(scrap, { fetcher, sleep = defaultSleep, maxPagesTotal 
   if (items.length === 0) {
     // El tamaño ayuda a distinguir una página sin contenido de un selector que ya no vale.
     const read = `${requests} ${requests === 1 ? 'página' : 'páginas'}, ${(bytesRead / 1024 / 1024).toFixed(2)} MB leídos`;
-    throw new NoResultsError(`ningún selector devolvió resultados (${read}); revise los selectores de los campos`);
+    throw new NoResultsError(`ningún selector devolvió resultados (${read}); revise los selectores de los campos`, lastHtml);
   }
 
   // Avisos de calidad: sin clave de item, el mismo producto no se reconoce entre ejecuciones.

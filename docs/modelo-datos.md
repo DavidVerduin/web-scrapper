@@ -20,6 +20,7 @@ erDiagram
     SCRAP_FIELDS ||--o{ PRICE_ALERTS : sobre
     PRICE_ALERTS ||--o{ ALERT_EVENTS : registra
     SCRAP_RUNS ||--o{ ALERT_EVENTS : dispara
+    SCRAP_RUNS ||--o| FAILED_PAGES : conserva
 
     USERS {
         INTEGER id PK
@@ -122,6 +123,12 @@ erDiagram
         INTEGER pending
         DATETIME triggered_at
     }
+
+    FAILED_PAGES {
+        INTEGER run_id PK
+        INTEGER scrap_id FK
+        BLOB html_gz
+    }
 ```
 
 ## Descripción de tablas
@@ -152,5 +159,6 @@ erDiagram
 - Al editar un scrap, los campos se sincronizan por **nombre**: los que siguen existiendo conservan su `id`, así los avisos y valores históricos no se pierden. Quitar un campo sí borra sus valores y avisos (cascada).
 - Retención: se borran los items con `captured_at < now − retention_days`. Un dato exactamente en el límite se conserva.
 - Avisos: `below` avisa si `valor <= umbral`, `above` si `valor >= umbral`. El valor observado es el mínimo (below) o máximo (above) del campo en la ejecución.
+- Páginas sin resultados: `failed_pages` (migración `007`) guarda, con gzip, la última página leída por una ejecución que no encontró nada. Como mucho 3 por scrap; se borran con la ejecución.
 - Avisos sin enviar: `alert_events.pending` (migración `006`) vale 1 si el envío falló por algo temporal. Se reintenta cada 10 minutos y, pasadas 24 horas, se abandona.
 - Aviso de fallos: `scraps.failure_notified` (migración `005`) vale 1 si ya se avisó del fallo actual. Sólo se marca si Telegram aceptó el mensaje, y vuelve a 0 cuando una ejecución termina bien.

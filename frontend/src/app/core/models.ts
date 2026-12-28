@@ -92,6 +92,8 @@ export interface RunRow {
   finished_at: string | null;
   items_count: number;
   error_message: string | null;
+  /** Hay una página guardada: la ejecución leyó el sitio, pero no encontró nada. */
+  has_page: boolean;
 }
 
 export interface TestResult {
