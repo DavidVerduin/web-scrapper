@@ -164,3 +164,26 @@ test('no se permite una segunda ejecución mientras hay una en curso (409)', asy
     coordinator.release(scrap.id);
   }
 });
+
+test('recuperar un scrap dice cuántas lecturas y avisos tiene cada campo', async () => {
+  const { scrap } = await (await api('/scraps', { method: 'POST', body: validBody({ steps: [] }) })).json();
+  const usage = async () => Object.fromEntries(
+    (await (await api(`/scraps/${scrap.id}`)).json()).scrap.fields.map((f) => [f.name, [f.readings, f.alerts]]),
+  );
+  const [first, , price] = scrap.fields.map((f) => f.name);
+  assert.deepEqual((await usage())[price], [0, 0]);
+
+  await api(`/scraps/${scrap.id}/run`, { method: 'POST' });
+  let items = 0;
+  for (let i = 0; i < 50 && !items; i += 1) {
+    await new Promise((r) => setTimeout(r, 20));
+    items = (await (await api(`/scraps/${scrap.id}/runs`)).json()).runs.find((r) => r.status === 'ok')?.items_count ?? 0;
+  }
+  assert.ok(items > 0);
+  const alert = { scrap_id: scrap.id, direction: 'below', threshold: 1 };
+  assert.equal((await api('/alerts', { method: 'POST', body: alert })).status, 201);
+  assert.equal((await api('/alerts', { method: 'POST', body: { ...alert, threshold: 2, enabled: false } })).status, 201);
+  const after = await usage();
+  assert.deepEqual(after[price], [items, 2]);
+  assert.deepEqual(after[first], [items, 0]);
+});

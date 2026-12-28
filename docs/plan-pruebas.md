@@ -130,6 +130,7 @@ Los casos marcados como **[Ejecutar]** son los que haces tú. Anota en la column
 | S7 | Aviso legal: en "Nuevo scrap" comprueba que aparece el aviso sobre robots.txt y que no puedes guardar sin marcar la casilla. | Sin marcar, el error aparece en el campo de aceptación y no se guarda. | |
 | S8 | En "Editar scrap", comprueba que el aviso legal **no** aparece. | No aparece. | |
 | S9 | Cambia el nombre de un campo que ya tenga lecturas y un aviso, y guarda. | El detalle muestra el nombre nuevo con las mismas lecturas, y el aviso sigue en la lista. | |
+| S10 | En "Editar scrap", quita un campo que tenga lecturas o avisos y guarda. | Pide confirmación y dice cuánto se borraría. **No, recuperarlo** devuelve el campo al formulario; **Sí, quitar y guardar** lo borra. | |
 
 ### 4.3 Prueba sin guardar y ejecución
 

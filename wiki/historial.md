@@ -4,6 +4,7 @@ Un bloque por cambio. A partir del flujo nuevo, cada entrada enlaza su PR y sus 
 
 | Fecha | Tarea | Cambio | PR / commit | Tokens |
 |---|---|---|---|---|
+| 2026-12-28 | #20 | Quitar un campo que tiene lecturas o avisos pide confirmación antes de guardar, y se puede recuperar | rama `feat/20-confirmar-quitar-campo` | — |
 | 2026-12-28 | #18 | Cambiar el nombre de un campo ya no borra sus lecturas ni sus avisos | rama `fix/18-renombrar-campo` | — |
 | 2026-12-28 | #16 | Avisos por bajada en porcentaje y por mínimo histórico, además del precio fijo; cada uno dice a qué precio saltaría y se ve en el gráfico | rama `feat/16-avisos-relativos` | — |
 | 2026-12-28 | #14 | Interfaz rediseñada, con el estilo de Ogacount y Ogaspendio; gráfico con una línea por campo de precio y el umbral del aviso; cada aviso dice qué precio vigila y cuánto le falta | rama `feat/14-interfaz` | — |

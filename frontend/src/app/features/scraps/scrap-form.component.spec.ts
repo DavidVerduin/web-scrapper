@@ -54,28 +54,101 @@ describe('ScrapFormComponent: aviso de robots.txt y términos', () => {
 });
 
 describe('ScrapFormComponent: edición de campos', () => {
-  it('renombrar un campo envía su id, para que conserve su histórico', async () => {
-    const field = (id: number, name: string) => ({ id, name, selector: '.p', attribute: 'textContent', value_type: 'price', is_item_key: false, is_price_of_interest: false });
-    const scrap = {
+  const field = (id: number, name: string, readings = 0, alerts = 0) =>
+    ({ id, name, selector: '.p', attribute: 'textContent', value_type: 'price', is_item_key: false, is_price_of_interest: false, readings, alerts });
+  let saved: ReturnType<typeof field>[];
+  let fixture: ComponentFixture<ScrapFormComponent>;
+  let component: ScrapFormComponent;
+  const updateScrap = vi.fn((_id: number, _body: { fields: { id?: number | null; name: string }[] }) => of({ scrap: { id: 3 } }));
+  const getScrap = vi.fn(() => of({
+    scrap: {
       id: 3, name: 'Hotel', start_url: 'https://example.com/', cron_expression: null, enabled: false, retention_days: 90, request_delay_ms: 1000,
-      price_decimal_separator: ',', currency: 'EUR', steps: [], fields: [field(11, 'Desayuno'), field(12, 'Media Pension')],
-    };
-    const updateScrap = vi.fn((_id: number, _body: { fields: { id?: number | null; name: string }[] }) => of({ scrap: { id: 3 } }));
+      price_decimal_separator: ',', currency: 'EUR', steps: [], fields: saved,
+    },
+  }));
+  const sent = () => updateScrap.mock.calls[0][1].fields.map((f) => [f.id ?? null, f.name]);
+  const names = () => component.fields.getRawValue().map((f) => f['name']);
+  const dialog = () => (fixture.nativeElement as HTMLElement).querySelector('[role="alertdialog"]');
+  const click = async (testId: string) => {
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
+  const save = async () => { await component.save(); fixture.detectChanges(); };
+
+  beforeEach(async () => {
+    updateScrap.mockClear();
+    saved = [field(11, 'Desayuno', 12, 1), field(12, 'Media Pension', 12, 2), field(13, 'Notas')];
     await TestBed.configureTestingModule({
       imports: [ScrapFormComponent],
       providers: [
-        { provide: ApiService, useValue: { getScrap: () => of({ scrap }), updateScrap, listScraps: () => of({ scraps: [] }) } },
-        { provide: Router, useValue: { navigateByUrl: async () => true } },
+        { provide: ApiService, useValue: { getScrap, updateScrap, listScraps: () => of({ scraps: [] }) } },
+        { provide: Router, useValue: { navigateByUrl: async () => true, createUrlTree: () => ({}), serializeUrl: () => '', events: of() } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => '3' } } } },
       ],
-    }).overrideComponent(ScrapFormComponent, { set: { template: '' , imports: [] } }).compileComponents();
-    const component = TestBed.createComponent(ScrapFormComponent).componentInstance;
-    await component.ngOnInit();
+    }).compileComponents();
+    fixture = TestBed.createComponent(ScrapFormComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  });
+
+  it('renombrar un campo envía su id, para que conserve su histórico', async () => {
     component.fields.at(1).patchValue({ name: 'Media Pensión' });
     component.addField();
-    component.fields.at(2).patchValue({ name: 'Todo incluido', selector: '.t' });
-    await component.save();
-    const sent = updateScrap.mock.calls[0][1].fields;
-    expect(sent.map((f) => [f.id ?? null, f.name])).toEqual([[11, 'Desayuno'], [12, 'Media Pensión'], [null, 'Todo incluido']]);
+    component.fields.at(3).patchValue({ name: 'Todo incluido', selector: '.t' });
+    await save();
+    expect(dialog()).toBeNull();
+    expect(sent()).toEqual([[11, 'Desayuno'], [12, 'Media Pensión'], [13, 'Notas'], [null, 'Todo incluido']]);
+  });
+
+  it('quitar un campo con datos no se guarda sin confirmar, y dice qué se pierde', async () => {
+    component.fields.removeAt(0);
+    await save();
+    expect(updateScrap).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain('¿Quitar Desayuno?');
+    expect(dialog()?.textContent).toContain('Al guardar se borran 12 lecturas y 1 aviso. No se puede deshacer.');
+    await click('confirm');
+    expect(sent()).toEqual([[12, 'Media Pension'], [13, 'Notas']]);
+  });
+
+  it('al rechazarlo, los campos vuelven al formulario y no se guarda nada', async () => {
+    component.fields.removeAt(0);
+    component.fields.removeAt(0);
+    await save();
+    expect(dialog()?.textContent).toContain('¿Quitar Desayuno y Media Pension?');
+    expect(dialog()?.textContent).toContain('24 lecturas y 3 avisos');
+    await click('cancel');
+    expect(dialog()).toBeNull();
+    expect(updateScrap).not.toHaveBeenCalled();
+    expect(names()).toEqual(['Notas', 'Desayuno', 'Media Pension']);
+  });
+
+  it('no pregunta si el campo no tiene datos, o si otro con su nombre los conserva', async () => {
+    component.fields.removeAt(2);
+    component.fields.removeAt(0);
+    component.addField();
+    component.fields.at(1).patchValue({ name: 'Desayuno', selector: '.nuevo' });
+    await save();
+    expect(dialog()).toBeNull();
+    expect(sent()).toEqual([[12, 'Media Pension'], [null, 'Desayuno']]);
+  });
+
+  it('cuenta los datos al guardar, no al abrir el formulario', async () => {
+    component.fields.removeAt(2);
+    saved = [saved[0], saved[1], field(13, 'Notas', 1)];
+    await save();
+    expect(updateScrap).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain('Al guardar se borra 1 lectura.');
+  });
+
+  it('si tras preguntar se quita otro campo con datos, vuelve a preguntar', async () => {
+    component.fields.removeAt(0);
+    await save();
+    component.fields.removeAt(0);
+    await click('confirm');
+    expect(updateScrap).not.toHaveBeenCalled();
+    expect(dialog()?.textContent).toContain('¿Quitar Desayuno y Media Pension?');
   });
 });

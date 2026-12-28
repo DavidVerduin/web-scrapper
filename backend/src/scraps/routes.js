@@ -2,7 +2,7 @@
 
 const express = require('express');
 const { validateScrap } = require('./validate');
-const { loadScrap, createScrap, updateScrap, listScraps } = require('./repo');
+const { loadScrap, withUsage, createScrap, updateScrap, listScraps } = require('./repo');
 const { crawlScrap, ScrapeError } = require('../engine/crawl');
 const { executeRun, insertRun } = require('../engine/runner');
 const { buildSummary, buildSeries, buildCardPrice, buildRawRows } = require('./data');
@@ -88,7 +88,7 @@ function createScrapsRouter({ db, scrapeFetcher, coordinator, sleep, now = () =>
 
   router.get('/:id', (req, res) => {
     const scrap = ownScrap(req, res);
-    if (scrap) res.json({ scrap });
+    if (scrap) res.json({ scrap: withUsage(db, scrap) });
   });
 
   router.put('/:id', (req, res) => {
